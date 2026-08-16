@@ -1,0 +1,1900 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Looksmaxxing AI Scanner Pro v2</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
+    <style>
+        body { background-color: #09090b; color: #f4f4f5; font-family: ui-sans-serif, system-ui, sans-serif; }
+        .cyber-glow { box-shadow: 0 0 15px rgba(34, 211, 238, 0.2); border: 1px solid rgba(34, 211, 238, 0.4); }
+        canvas { touch-action: none; }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #18181b; }
+        ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 4px; }
+        .quality-check { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 0.85rem; }
+        .quality-ok { color: #4ade80; } .quality-warn { color: #facc15; }
+        .quality-bad { color: #f87171; } .quality-info { color: #22d3ee; }
+        .detection-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
+        .badge-mp { background: #22d3ee; color: #000; } .badge-fa { background: #a855f7; color: #fff; }
+        .badge-ens { background: #4ade80; color: #000; }
+        .loader { border: 3px solid rgba(34,211,238,0.2); border-top-color: #22d3ee; border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .drop-hover { border-color: #22d3ee !important; background: rgba(34, 211, 238, 0.1) !important; }
+        img { image-orientation: from-image; }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 flex flex-col items-center">
+
+    <header class="w-full max-w-6xl text-center mb-6">
+        <h1 class="text-4xl font-bold tracking-tighter text-cyan-400 mb-2 drop-shadow-[0_0_10px_rgba(34,211,238,0.8)]">LOOKSMAXXING AI SCANNER <span class="text-sm text-cyan-600">v2.0</span></h1>
+        <p id="status-text" class="text-zinc-400 flex items-center justify-center gap-2"><span class="loader"></span> Загрузка нейросетей...</p>
+        <div id="model-status" class="mt-2 text-xs text-zinc-500"></div>
+    </header>
+
+    <div class="w-full max-w-6xl bg-blue-950/40 border border-blue-500/50 text-blue-200 p-4 rounded-lg mb-6 text-sm">
+        <strong class="text-blue-400">💡 СОВЕТЫ ДЛЯ ТОЧНОСТИ:</strong>
+        <ul class="list-disc ml-5 mt-1 space-y-0.5">
+            <li>Снимай с 1.5–2 метров, <strong>зум 2x–3x</strong> (иначе нос будет увеличен на 30%).</li>
+            <li>Ровный свет, без бликов на очках. Нейтральное выражение лица.</li>
+            <li>Профиль: смотри строго вбок, подбородок параллельно полу.</li>
+        </ul>
+    </div>
+
+    <div class="w-full max-w-6xl grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+        <div class="flex flex-col gap-4">
+            <h2 class="text-xl font-bold text-cyan-300 flex items-center justify-between"><span>1. Анфас (Front)</span><span id="front-detection-badge"></span></h2>
+            <div id="front-drop" class="cyber-glow rounded-lg bg-zinc-900 p-4 flex flex-col items-center justify-center min-h-[400px] relative overflow-hidden">
+                <input type="file" id="file-front" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
+                <div id="front-placeholder" class="text-zinc-500 text-center pointer-events-none"><span class="text-3xl block mb-2">📸</span>Нажми или перетащи фото анфас</div>
+                <canvas id="canvas-front" class="hidden max-w-full max-h-full z-20 rounded shadow-md"></canvas>
+                <div id="front-loader" class="hidden absolute inset-0 bg-black/70 flex flex-col items-center justify-center gap-2 z-30"><span class="loader"></span><span id="front-progress" class="text-xs text-cyan-300">Инициализация...</span></div>
+            </div>
+            <div id="front-quality" class="text-sm bg-zinc-900 rounded p-3 border border-zinc-800 hidden"></div>
+        </div>
+
+        <div class="flex flex-col gap-4">
+            <h2 class="text-xl font-bold text-cyan-300 flex items-center justify-between"><span>2. Профиль (Side)</span><span id="side-detection-badge"></span></h2>
+            <div id="side-drop" class="cyber-glow rounded-lg bg-zinc-900 p-4 flex flex-col items-center justify-center min-h-[400px] relative overflow-hidden">
+                <input type="file" id="file-side" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
+                <div id="side-placeholder" class="text-zinc-500 text-center pointer-events-none"><span class="text-3xl block mb-2">🗿</span>Нажми или перетащи фото в профиль</div>
+                <canvas id="canvas-side" class="hidden max-w-full max-h-full z-20 rounded shadow-md"></canvas>
+                <div id="side-loader" class="hidden absolute inset-0 bg-black/70 flex flex-col items-center justify-center gap-2 z-30"><span class="loader"></span><span id="side-progress" class="text-xs text-cyan-300">Инициализация...</span></div>
+            </div>
+            <div id="side-quality" class="text-sm bg-zinc-900 rounded p-3 border border-zinc-800 hidden"></div>
+        </div>
+    </div>
+
+    <div class="w-full max-w-6xl cyber-glow bg-zinc-900 rounded-lg p-6">
+        <h2 class="text-2xl font-bold text-cyan-400 mb-4">Геометрические метрики</h2>
+        <pre id="results-text" class="text-zinc-300 font-mono text-sm bg-zinc-950 p-4 rounded border border-zinc-800 whitespace-pre-wrap mb-4 h-96 overflow-y-auto">Загрузи обе фотки — метрики появятся автоматически.</pre>
+        <div class="flex flex-col md:flex-row gap-4">
+            <button id="btn-copy" class="flex-1 bg-cyan-500 hover:bg-cyan-400 text-black font-bold py-3 px-4 rounded transition-all hidden">📋 Скопировать RAW-данные (для ИИ)</button>
+            <button id="btn-download" class="flex-1 bg-zinc-700 hover:bg-zinc-600 text-white font-bold py-3 px-4 rounded border border-zinc-500 transition-all hidden">💾 Скачать фото с разметкой</button>
+        </div>
+    </div>
+
+    <script type="module">
+        // Скрытие спам-логов TF.js
+        const origLog = console.log, origWarn = console.warn;
+        console.log = function(...args) {
+            if (typeof args[0] === 'string' && (args[0].includes('gl_context') || args[0].includes('Graph successfully'))) return;
+            origLog.apply(console, args);
+        };
+
+        import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+        let faceLandmarker, faceApiReady = false, isReady = false;
+        const $ = id => document.getElementById(id);
+        const statusText = $('status-text'), modelStatus = $('model-status');
+        const canvasFront = $('canvas-front'), canvasSide = $('canvas-side');
+        const ctxFront = canvasFront.getContext('2d'), ctxSide = canvasSide.getContext('2d');
+        const resultsText = $('results-text'), btnCopy = $('btn-copy');
+        const MAX_DIMENSION = 1200;
+        const FACE_API_MODELS = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model';
+
+        // Истинное среднее расстояние между зрачками (IPD) у взрослого человека, мм.
+        // Используется для перевода пикселей в миллиметры.
+        const AVG_IPD_MM = 63.0;
+
+        const state = {
+            frontImg: null, sideImg: null,
+            frontLandmarks: null, sideLandmarks: null,
+            frontPxToMm: null, sidePxToMm: null,
+            metrics: {},
+            focalLength: null
+        };
+
+        // ИСПРАВЛЕННЫЕ ИНДЕКСЫ MEDIAPIPE (glabella=168, nose_tip=1)
+        const IDX = {
+            glabella: 168, nasion: 6, subnasale: 2, stomion: 13, menton: 152, nose_tip: 1,
+            l_eye_out: 33, l_eye_in: 133, r_eye_in: 362, r_eye_out: 263,
+            l_eye_top: 159, l_eye_bot: 145, r_eye_top: 386, r_eye_bot: 374,
+            l_pupil: 468, r_pupil: 473,
+            brow_l_outer: 105, brow_l_inner: 66, brow_r_inner: 296, brow_r_outer: 334,
+            lip_top: 13, lip_bot: 14, mouth_l: 61, mouth_r: 291,
+            alar_l: 129, alar_r: 358, bizy_l: 234, bizy_r: 454,
+            bigon_l: 132, bigon_r: 361, temple_l: 54, temple_r: 284, hairline_center: 10
+        };
+
+        async function initAI() {
+            const parts = [];
+            try {
+                const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+                const opts = (delegate) => ({
+                    baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task", delegate },
+                    runningMode: "IMAGE", numFaces: 1,
+                    minFaceDetectionConfidence: 0.2,
+                    minFacePresenceConfidence: 0.2,
+                    outputFaceBlendshapes: false,
+                    outputFacialTransformationMatrixes: true
+                });
+                try { faceLandmarker = await FaceLandmarker.createFromOptions(vision, opts("GPU")); parts.push('MediaPipe GPU ✓'); }
+                catch { faceLandmarker = await FaceLandmarker.createFromOptions(vision, opts("CPU")); parts.push('MediaPipe CPU ✓'); }
+            } catch (e) { parts.push('MediaPipe ✗'); console.error(e); }
+
+            try {
+                if (typeof faceapi !== 'undefined') {
+                    await Promise.all([
+                        faceapi.nets.tinyFaceDetector.loadFromUri(FACE_API_MODELS),
+                        faceapi.nets.faceLandmark68Net.loadFromUri(FACE_API_MODELS),
+                        faceapi.nets.ageGenderNet.loadFromUri(FACE_API_MODELS),
+                        faceapi.nets.faceExpressionNet.loadFromUri(FACE_API_MODELS)
+                    ]);
+                    faceApiReady = true; parts.push('Face-API ✓');
+                } else parts.push('Face-API ✗');
+            } catch (e) { parts.push('Face-API ✗'); console.error(e); }
+
+            modelStatus.innerHTML = parts.map(s => `<span class="${s.includes('✓') ? 'text-green-400' : 'text-red-400'}">${s}</span>`).join(' &nbsp;|&nbsp; ');
+            if (faceLandmarker) { isReady = true; statusText.innerHTML = "✓ Система готова. Загружай фото."; statusText.className = "text-cyan-400"; }
+            else { statusText.innerHTML = "✗ Ошибка загрузки ИИ. Проверь интернет."; statusText.className = "text-red-500"; }
+        }
+        initAI();
+
+        /* ========== УТИЛИТЫ ИЗОБРАЖЕНИЯ ========== */
+
+        // Асинхронная загрузка изображения с учетом EXIF-поворота
+        async function loadImageFromFile(file) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = async () => {
+                    // Пытаемся прочитать EXIF для фокусного расстояния
+                    let focal = null;
+                    try {
+                        if (window.exifr) {
+                            const exif = await exifr.parse(file, { ifd0: false, exif: true, tiff: false, gps: false });
+                            if (exif && exif.FocalLength) focal = exif.FocalLength;
+                        }
+                    } catch(e) {}
+                    resolve({ img, focalLength: focal });
+                };
+                img.onerror = reject;
+                img.src = URL.createObjectURL(file);
+            });
+        }
+
+        function calculateBrightness(canvas) {
+            const t = document.createElement('canvas');
+            const s = 128 / Math.max(canvas.width, canvas.height);
+            t.width = Math.max(1, Math.floor(canvas.width * s));
+            t.height = Math.max(1, Math.floor(canvas.height * s));
+            const c = t.getContext('2d'); c.drawImage(canvas, 0, 0, t.width, t.height);
+            const d = c.getImageData(0, 0, t.width, t.height).data;
+            let sum = 0;
+            for (let i = 0; i < d.length; i += 4) sum += 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2];
+            return sum / (d.length / 4);
+        }
+
+        function calculateSharpness(canvas) {
+            const t = document.createElement('canvas');
+            const s = 256 / Math.max(canvas.width, canvas.height);
+            t.width = Math.max(1, Math.floor(canvas.width * s));
+            t.height = Math.max(1, Math.floor(canvas.height * s));
+            const c = t.getContext('2d'); c.drawImage(canvas, 0, 0, t.width, t.height);
+            const d = c.getImageData(0, 0, t.width, t.height).data;
+            const w = t.width, h = t.height;
+            const gray = new Float32Array(w * h);
+            for (let i = 0; i < w * h; i++) gray[i] = 0.299*d[i*4] + 0.587*d[i*4+1] + 0.114*d[i*4+2];
+            let sum = 0, sumSq = 0, n = 0;
+            for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+                const i = y*w + x;
+                const lap = -4*gray[i] + gray[i-1] + gray[i+1] + gray[i-w] + gray[i+w];
+                sum += lap; sumSq += lap*lap; n++;
+            }
+            return n ? Math.max(0, sumSq/n - (sum/n)**2) : 0;
+        }
+
+        function enhanceCanvas(src, gamma, contrast = 1.08) {
+            const off = document.createElement('canvas');
+            off.width = src.width; off.height = src.height;
+            const c = off.getContext('2d', { willReadFrequently: true });
+            if (typeof c.filter === 'string') {
+                const b = Math.round(100 + (1 - gamma) * 130);
+                c.filter = `brightness(${b}%) contrast(${Math.round(contrast*100)}%)`;
+                c.drawImage(src, 0, 0);
+                c.filter = 'none';
+            } else {
+                c.drawImage(src, 0, 0);
+                const id = c.getImageData(0, 0, off.width, off.height);
+                const d = id.data, lut = new Uint8ClampedArray(256);
+                for (let i = 0; i < 256; i++) lut[i] = Math.max(0, Math.min(255, (Math.pow(i/255, gamma)*255 - 128)*contrast + 128));
+                for (let i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i+1] = lut[d[i+1]]; d[i+2] = lut[d[i+2]]; }
+                c.putImageData(id, 0, 0);
+            }
+            return off;
+        }
+
+        function paddedCanvas(src) {
+            const off = document.createElement('canvas');
+            off.width = Math.round(src.width * 1.25); off.height = Math.round(src.height * 1.25);
+            const c = off.getContext('2d');
+            // Размытие фона вместо серого цвета - лучше для детекции
+            c.filter = 'blur(20px) brightness(0.7)';
+            c.drawImage(src, 0, 0, off.width, off.height);
+            c.filter = 'none';
+            c.drawImage(src, Math.round(off.width*0.125), Math.round(off.height*0.125));
+            return { cv: off, remap: l => ({ x: (l.x - 0.125) / 0.75, y: (l.y - 0.125) / 0.75, z: l.z }) };
+        }
+
+        function runMP(source) {
+            try {
+                const r = faceLandmarker.detect(source);
+                if (r && r.faceLandmarks && r.faceLandmarks.length > 0) return r.faceLandmarks[0];
+            } catch (e) { console.warn('MP pass error:', e); }
+            return null;
+        }
+
+        // Мульти-проход с асинхронным прогрессом
+        async function detectMultiPass(canvas, enh, progressCb) {
+            const pad = paddedCanvas(canvas);
+            const padEnh = paddedCanvas(enh);
+            const passes = [
+                { name: 'оригинал', cv: canvas, remap: null },
+                { name: 'авто-свет', cv: enh, remap: null },
+                { name: 'рамка', cv: pad.cv, remap: pad.remap },
+                { name: 'рамка+свет', cv: padEnh.cv, remap: padEnh.remap }
+            ];
+            for (let i = 0; i < passes.length; i++) {
+                if (progressCb) progressCb(`Проход ${i+1}/${passes.length}: ${passes[i].name}...`);
+                const p = passes[i];
+                const lms = runMP(p.cv);
+                if (lms) {
+                    const final = p.remap
+                        ? lms.map(l => { const m = p.remap(l); return { x: Math.min(1, Math.max(0, m.x)), y: Math.min(1, Math.max(0, m.y)), z: l.z }; })
+                        : lms;
+                    return { lms: final, pass: p.name };
+                }
+                // Небольшой yield, чтобы UI не фризил
+                await new Promise(r => setTimeout(r, 0));
+            }
+            return { lms: null, pass: null };
+        }
+
+        async function detectFaceApi(canvas, enh) {
+            if (!faceApiReady) return null;
+            const attempts = [
+                { cv: canvas, size: 512 }, { cv: canvas, size: 640 }, { cv: enh, size: 512 }
+            ];
+            for (const a of attempts) {
+                try {
+                    const det = await faceapi.detectSingleFace(a.cv, new faceapi.TinyFaceDetectorOptions({ inputSize: a.size, scoreThreshold: 0.3 }))
+                        .withFaceLandmarks().withAgeAndGender().withFaceExpressions();
+                    if (det) return det;
+                } catch (e) {}
+            }
+            return null;
+        }
+
+        /* ========== DRAG & DROP ========== */
+        function setupDrop(dropZoneId, inputId) {
+            const zone = $(dropZoneId);
+            const input = $(inputId);
+            ['dragenter', 'dragover'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.add('drop-hover'); }));
+            ['dragleave', 'drop'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.remove('drop-hover'); }));
+            zone.addEventListener('drop', ev => {
+                if (ev.dataTransfer.files.length > 0) {
+                    input.files = ev.dataTransfer.files;
+                    input.dispatchEvent(new Event('change'));
+                }
+            });
+        }
+        setupDrop('front-drop', 'file-front');
+        setupDrop('side-drop', 'file-side');
+
+        /* ========== ЗАГРУЗКА И АНАЛИЗ ========== */
+
+        function handleUpload(inputId, canvas, ctx, type) {
+            $(inputId).addEventListener('change', async (e) => {
+                if (!isReady) {
+                    alert('Подождите, нейросети еще загружаются!');
+                    return;
+                }
+                if (!e.target.files[0]) return;
+                const loader = $(`${type}-loader`);
+                const progress = $(`${type}-progress`);
+                loader.classList.remove('hidden');
+                progress.innerText = 'Загрузка файла...';
+
+                const file = e.target.files[0];
+                try {
+                    const { img, focalLength } = await loadImageFromFile(file);
+                    if (type === 'front') state.focalLength = focalLength;
+
+                    $(inputId).parentElement.querySelector('div').classList.add('hidden');
+                    $(inputId).classList.add('hidden');
+                    canvas.classList.remove('hidden');
+                    let ratio = 1;
+                    if (img.width > MAX_DIMENSION || img.height > MAX_DIMENSION) ratio = MAX_DIMENSION / Math.max(img.width, img.height);
+                    canvas.width = Math.round(img.width * ratio);
+                    canvas.height = Math.round(img.height * ratio);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    if (type === 'front') state.frontImg = img; else state.sideImg = img;
+
+                    progress.innerText = 'Анализ качества...';
+                    await new Promise(r => setTimeout(r, 10));
+                    await analyzeImage(canvas, type, (msg) => { progress.innerText = msg; });
+                    // Очистка URL для избежания утечки памяти
+                    URL.revokeObjectURL(img.src);
+                } catch (err) {
+                    console.error(err);
+                    progress.innerText = 'Ошибка: ' + err.message;
+                } finally {
+                    setTimeout(() => loader.classList.add('hidden'), 300);
+                }
+            });
+        }
+        handleUpload('file-front', canvasFront, ctxFront, 'front');
+        handleUpload('file-side', canvasSide, ctxSide, 'side');
+
+        async function analyzeImage(canvas, type, progressCb) {
+            const qualityPanel = $(`${type}-quality`);
+            const badge = $(`${type}-detection-badge`);
+            qualityPanel.classList.remove('hidden');
+            const quality = { checks: [], detections: [] };
+
+            const brightness = calculateBrightness(canvas);
+            const sharpness = calculateSharpness(canvas);
+            const gamma = brightness < 70 ? 0.5 : brightness < 110 ? 0.68 : 0.85;
+            const enh = enhanceCanvas(canvas, gamma);
+
+            if (progressCb) progressCb('MediaPipe: мульти-проход...');
+            const mp = await detectMultiPass(canvas, enh, progressCb);
+            if (mp.lms) {
+                quality.checks.push({ text: `MediaPipe: лицо обнаружено (проход: ${mp.pass}, 478 точек)`, status: 'ok' });
+                if (mp.pass !== 'оригинал') quality.checks.push({ text: `Применено авто-улучшение: ${mp.pass}`, status: 'info' });
+            } else {
+                quality.checks.push({ text: 'MediaPipe: лицо НЕ обнаружено (4 прохода)', status: 'bad' });
+            }
+
+            if (progressCb) progressCb('Face-API: метаданные...');
+            let faDet = null;
+            if (type === 'front') {
+                faDet = await detectFaceApi(canvas, enh);
+                if (faDet) {
+                    quality.checks.push({ text: `Face-API: метаданные (${(faDet.detection.score*100).toFixed(0)}%)`, status: 'ok' });
+                    quality.detections.push(`Пол: ${faDet.gender === 'male' ? 'М' : 'Ж'} (${(faDet.genderProbability*100).toFixed(0)}%)`);
+                    quality.detections.push(`Возраст: ~${Math.round(faDet.age)} лет`);
+                    const neutral = faDet.expressions.neutral, happy = faDet.expressions.happy;
+                    if (neutral < 0.6 && happy > 0.3) quality.checks.push({ text: 'Внимание: улыбка искажает челюсть и фильтрум!', status: 'warn' });
+                    else quality.checks.push({ text: 'Выражение лица: нейтральное', status: 'ok' });
+                } else {
+                    quality.checks.push({ text: 'Face-API: метаданные недоступны', status: 'warn' });
+                }
+            }
+
+            // ИСПРАВЛЕНО: Используем только MediaPipe для геометрии (без ансамбля)
+            // Face-API менее точная (68 точек 2D vs 478 точек 3D)
+            let finalLms = null, detType = 'none';
+            if (mp.lms) {
+                finalLms = mp.lms;
+                detType = 'mediapipe';
+            } else if (faDet && type === 'front') {
+                // Fallback на Face-API только если MP полностью не справился
+                quality.checks.push({ text: 'Внимание: используется менее точная Face-API', status: 'warn' });
+                finalLms = new Array(478).fill(null);
+                const FA_TO_MP = {
+                    27: IDX.nasion, 30: IDX.nose_tip, 33: IDX.subnasale,
+                    36: IDX.l_eye_out, 39: IDX.l_eye_in, 42: IDX.r_eye_in, 45: IDX.r_eye_out,
+                    37: IDX.l_eye_top, 41: IDX.l_eye_bot, 43: IDX.r_eye_top, 47: IDX.r_eye_bot,
+                    48: IDX.mouth_l, 54: IDX.mouth_r, 51: IDX.lip_top, 57: IDX.lip_bot,
+                    8: IDX.menton, 2: IDX.bigon_l, 14: IDX.bigon_r,
+                    17: IDX.brow_l_outer, 21: IDX.brow_l_inner, 22: IDX.brow_r_inner, 26: IDX.brow_r_outer
+                };
+                for (const [faIdx, mpIdx] of Object.entries(FA_TO_MP)) {
+                    const fa = faDet.landmarks.positions[parseInt(faIdx)];
+                    if (fa) finalLms[mpIdx] = { x: fa.x / canvas.width, y: fa.y / canvas.height, z: 0 };
+                }
+                detType = 'faceapi';
+            }
+
+            // Фокусное расстояние
+            if (type === 'front' && state.focalLength) {
+                if (state.focalLength < 35) {
+                    quality.checks.push({ text: `⚠️ Фокус ${state.focalLength.toFixed(0)}мм — искажение перспективы! Нос увеличен. Сделай фото с зумом 2-3x.`, status: 'bad' });
+                } else if (state.focalLength < 50) {
+                    quality.checks.push({ text: `Фокус ${state.focalLength.toFixed(0)}мм — приемлемо, но лучше 70мм+`, status: 'warn' });
+                } else {
+                    quality.checks.push({ text: `Фокус ${state.focalLength.toFixed(0)}мм — отлично`, status: 'ok' });
+                }
+            }
+
+            // Качество изображения
+            if (sharpness < 100) quality.checks.push({ text: `Фото размытое (резкость ${sharpness.toFixed(0)})`, status: 'bad' });
+            else if (sharpness < 200) quality.checks.push({ text: `Резкость средняя (${sharpness.toFixed(0)})`, status: 'warn' });
+            else quality.checks.push({ text: `Резкость отличная (${sharpness.toFixed(0)})`, status: 'ok' });
+
+            if (brightness < 60) quality.checks.push({ text: `Темно (яркость ${brightness.toFixed(0)}) — применён авто-свет`, status: 'warn' });
+            else if (brightness > 200) quality.checks.push({ text: `Пересвет (яркость ${brightness.toFixed(0)})`, status: 'warn' });
+            else quality.checks.push({ text: `Освещение норм (${brightness.toFixed(0)})`, status: 'ok' });
+
+            // Поза головы (анфас)
+            let headRoll = 0;
+            if (finalLms && type === 'front') {
+                const nose = finalLms[IDX.nasion]; // Используем nasion, а не nose_tip
+                const le = finalLms[IDX.bizy_l], re = finalLms[IDX.bizy_r];
+                const lo = finalLms[IDX.l_eye_out], ro = finalLms[IDX.r_eye_out];
+                if (nose && le && re && lo && ro) {
+                    const dL = Math.hypot(nose.x-le.x, nose.y-le.y), dR = Math.hypot(nose.x-re.x, nose.y-re.y);
+                    const yaw = (dL/(dR||1) - 1) * 50;
+                    headRoll = Math.atan2(ro.y-lo.y, ro.x-lo.x) * 180 / Math.PI;
+                    if (Math.abs(yaw) > 10) quality.checks.push({ text: `Лицо повёрнуто на ${yaw.toFixed(0)}° — сядь ровнее`, status: 'warn' });
+                    else quality.checks.push({ text: `Поворот головы: ${yaw.toFixed(1)}° (ок)`, status: 'ok' });
+                    if (Math.abs(headRoll) > 5) quality.checks.push({ text: `Наклон головы: ${headRoll.toFixed(1)}° — выпрями`, status: 'warn' });
+                    else quality.checks.push({ text: `Наклон головы: ${headRoll.toFixed(1)}° (ок)`, status: 'ok' });
+                }
+            }
+
+            if (type === 'front') state.frontLandmarks = finalLms;
+            else state.sideLandmarks = finalLms;
+
+            qualityPanel.innerHTML = quality.checks.map(c => {
+                const icon = c.status === 'ok' ? '✅' : c.status === 'warn' ? '⚠️' : c.status === 'bad' ? '❌' : '🔧';
+                return `<div class="quality-check quality-${c.status}">${icon} ${c.text}</div>`;
+            }).join('') + (quality.detections.length ? `<div class="mt-2 pt-2 border-t border-zinc-700">${quality.detections.map(d => `<div class="quality-check quality-info">👤 ${d}</div>`).join('')}</div>` : '');
+
+            badge.innerHTML = { mediapipe: '<span class="detection-badge badge-mp">MediaPipe</span>', faceapi: '<span class="detection-badge badge-fa">Face-API</span>', none: '<span class="detection-badge bg-red-500 text-white">NO FACE</span>' }[detType];
+
+            drawAndCalculate();
+        }
+
+        /* ========== ОТРИСОВКА И РАСЧЕТЫ ========== */
+
+        function p(lm, w, h) { return lm ? { x: lm.x * w, y: lm.y * h, z: lm.z || 0 } : { x: 0, y: 0, z: 0 }; }
+        function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+        function dist3D(a, b) { return Math.sqrt((a.x-b.x)**2 + (a.y-b.y)**2 + (a.z-b.z)**2); }
+        function mid(a, b) { return { x: (a.x+b.x)/2, y: (a.y+b.y)/2, z: ((a.z||0)+(b.z||0))/2 }; }
+
+        // ИСПРАВЛЕНО: 3D угол через скалярное произведение векторов
+        function angle3Pts_3D(a, v, b) {
+            const v1 = { x: a.x-v.x, y: a.y-v.y, z: (a.z||0)-(v.z||0) };
+            const v2 = { x: b.x-v.x, y: b.y-v.y, z: (b.z||0)-(v.z||0) };
+            const dot = v1.x*v2.x + v1.y*v2.y + v1.z*v2.z;
+            const mag1 = Math.sqrt(v1.x**2 + v1.y**2 + v1.z**2);
+            const mag2 = Math.sqrt(v2.x**2 + v2.y**2 + v2.z**2);
+            if (mag1 === 0 || mag2 === 0) return 0;
+            return Math.abs(Math.acos(Math.max(-1, Math.min(1, dot / (mag1 * mag2)))) * 180 / Math.PI);
+        }
+
+        function drawMesh(ctx, lms, w, h) {
+            const scale = Math.max(w / 800, 1);
+            const s = Math.max(2, 2 * scale);
+            ctx.fillStyle = 'rgba(34, 211, 238, 0.45)';
+            for (const lm of lms) {
+                if (!lm) continue;
+                ctx.fillRect(lm.x*w - s/2, lm.y*h - s/2, s, s);
+            }
+        }
+
+        function glowLine(ctx, p1, p2, color, width) {
+            const scale = Math.max(ctx.canvas.width / 800, 1);
+            ctx.save();
+            ctx.shadowColor = color; ctx.shadowBlur = 10 * scale;
+            ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+            ctx.strokeStyle = color; ctx.lineWidth = width * scale; ctx.stroke();
+            ctx.restore();
+        }
+
+        function keyPoint(ctx, pt, color = '#22d3ee') {
+            const scale = Math.max(ctx.canvas.width / 800, 1);
+            ctx.beginPath(); ctx.arc(pt.x, pt.y, 6 * scale, 0, Math.PI * 2);
+            ctx.fillStyle = color; ctx.fill();
+            ctx.lineWidth = 2.5 * scale; ctx.strokeStyle = '#fff'; ctx.stroke();
+        }
+
+        function drawAndCalculate() {
+            state.metrics = {};
+
+            /* ----- АНФАС ----- */
+            if (state.frontImg) {
+                ctxFront.clearRect(0, 0, canvasFront.width, canvasFront.height);
+                ctxFront.drawImage(state.frontImg, 0, 0, canvasFront.width, canvasFront.height);
+                const lms = state.frontLandmarks;
+                if (lms) {
+                    const w = canvasFront.width, h = canvasFront.height;
+                    const pt = i => p(lms[i], w, h);
+                    try { drawMesh(ctxFront, lms, w, h); } catch (e) { console.warn(e); }
+
+                    try {
+                        const chin = pt(IDX.menton), subn = pt(IDX.subnasale), glab = pt(IDX.glabella), hairline = pt(IDX.hairline_center);
+                        const l_in = pt(IDX.l_eye_in), l_out = pt(IDX.l_eye_out), r_in = pt(IDX.r_eye_in), r_out = pt(IDX.r_eye_out);
+                        const l_top = pt(IDX.l_eye_top), l_bot = pt(IDX.l_eye_bot), r_top = pt(IDX.r_eye_top), r_bot = pt(IDX.r_eye_bot);
+                        const l_pupil = pt(IDX.l_pupil), r_pupil = pt(IDX.r_pupil);
+                        const alar_l = pt(IDX.alar_l), alar_r = pt(IDX.alar_r);
+                        const bizy_l = pt(IDX.bizy_l), bizy_r = pt(IDX.bizy_r);
+                        const bigon_l = pt(IDX.bigon_l), bigon_r = pt(IDX.bigon_r);
+                        const mouth_l = pt(IDX.mouth_l), mouth_r = pt(IDX.mouth_r);
+                        const lip_top = pt(IDX.lip_top), lip_bot = pt(IDX.lip_bot);
+                        const nose_tip = pt(IDX.nose_tip), stomion = pt(IDX.stomion), nasion = pt(IDX.nasion);
+
+                        // IPD в пикселях и коэффициент перевода в мм
+                        const ipd_px = dist(l_pupil, r_pupil);
+                        state.frontPxToMm = ipd_px > 0 ? AVG_IPD_MM / ipd_px : null;
+                        const mm = (px) => state.frontPxToMm ? (px * state.frontPxToMm).toFixed(1) + ' мм' : px.toFixed(0) + ' px';
+
+                        const totalH = dist(hairline, chin), bizyW = dist(bizy_l, bizy_r);
+                        const upper = dist(hairline, glab), middle = dist(glab, subn), lower = dist(subn, chin);
+                        const m = state.metrics;
+                        m.upper_third = (upper/totalH*100).toFixed(1) + '%';
+                        m.middle_third = (middle/totalH*100).toFixed(1) + '%';
+                        m.lower_third = (lower/totalH*100).toFixed(1) + '%';
+                        m.thirds_ratio = `${(upper/totalH*100).toFixed(1)}:${(middle/totalH*100).toFixed(1)}:${(lower/totalH*100).toFixed(1)}`;
+                        m.face_aspect_ratio = (totalH/bizyW).toFixed(2);
+                        m.face_height = mm(totalH);
+                        m.bizygomatic_width = mm(bizyW);
+
+                        [hairline, glab, subn, chin].forEach(pp => glowLine(ctxFront, {x: bizy_l.x, y: pp.y}, {x: bizy_r.x, y: pp.y}, '#a855f7', 2));
+
+                        // ИСПРАВЛЕНО: Canthal Tilt с правильной векторной формулой
+                        // Вектор от внутреннего угла к внешнему
+                        let tiltL = Math.atan2(l_out.y - l_in.y, l_out.x - l_in.x) * 180 / Math.PI;
+                        let tiltR = Math.atan2(r_out.y - r_in.y, r_out.x - r_in.x) * 180 / Math.PI;
+
+                        // Компенсация наклона головы (headRoll)
+                        const lo = l_out, ro = r_out;
+                        const headRollRad = Math.atan2(ro.y - lo.y, ro.x - lo.x);
+                        const headRollDeg = headRollRad * 180 / Math.PI;
+                        tiltL -= headRollDeg;
+                        tiltR -= headRollDeg;
+
+                        m.canthal_tilt_L = (tiltL>0?'+':'') + tiltL.toFixed(1) + '°';
+                        m.canthal_tilt_R = (tiltR>0?'+':'') + tiltR.toFixed(1) + '°';
+                        m.canthal_tilt_avg = ((tiltL+tiltR)/2).toFixed(1) + '°';
+                        glowLine(ctxFront, l_in, l_out, tiltL > 0 ? '#4ade80' : '#f87171', 3);
+                        glowLine(ctxFront, r_in, r_out, tiltR > 0 ? '#4ade80' : '#f87171', 3);
+
+                        const eyeHW_L = dist(l_top, l_bot)/dist(l_in, l_out);
+                        const eyeHW_R = dist(r_top, r_bot)/dist(r_in, r_out);
+                        m.eye_ratio_avg = ((eyeHW_L+eyeHW_R)/2).toFixed(3);
+                        m.eye_width_L = mm(dist(l_in, l_out));
+                        m.eye_width_R = mm(dist(r_in, r_out));
+
+                        const intercanthal = dist(l_in, r_in);
+                        const avgEyeW = (dist(l_in,l_out)+dist(r_in,r_out))/2;
+                        m.intercanthal_ratio = (intercanthal/avgEyeW).toFixed(2);
+
+                        // ПРАВИЛЬНОЕ Rule of Fifths: отношение межкантального расстояния к ширине лица
+                        const rule_fifths_actual = intercanthal / bizyW;
+                        m.rule_of_fifths_actual = rule_fifths_actual.toFixed(2);
+                        m.rule_of_fifths_ideal = "0.20 (20% ширины лица)";
+                        glowLine(ctxFront, l_in, r_in, '#facc15', 2);
+
+                        // ИСПРАВЛЕНО: fWHR по антропометрическому стандарту (bizygomatic / nasion-stomion)
+                        const upperFaceH = dist(nasion, stomion);
+                        m.fwhr = (bizyW/upperFaceH).toFixed(2);
+                        m.fwhr_interpretation = parseFloat(m.fwhr) > 1.9 ? "Высокая маскулинность" : parseFloat(m.fwhr) > 1.7 ? "Норма" : "Низкая маскулинность";
+
+                        // Midface Ratio (компактность средней трети)
+                        const pupilToStomion = dist(mid(l_pupil, r_pupil), stomion);
+                        m.midface_ratio = (bizyW/pupilToStomion).toFixed(2);
+
+                        // IPD / Bizygomatic (Eye Spacing)
+                        const ipd = dist(l_pupil, r_pupil);
+                        m.eye_spacing = (ipd/bizyW).toFixed(3);
+                        m.ipd_mm = mm(ipd);
+
+                        ctxFront.strokeStyle = 'rgba(236,72,153,0.6)'; ctxFront.lineWidth = 2;
+                        ctxFront.strokeRect(bizy_l.x, nasion.y, bizyW, upperFaceH);
+
+                        const jawW = dist(bigon_l, bigon_r);
+                        m.bigonial_width = mm(jawW);
+                        m.jaw_to_zygomatic = (jawW/bizyW*100).toFixed(1) + '%';
+
+                        // ИСПРАВЛЕНО: Симметрия челюсти относительно nasion (неподвижная точка), а не nose_tip
+                        const jawL = dist(bigon_l, nasion), jawR = dist(bigon_r, nasion);
+                        m.jaw_symmetry = (Math.abs(jawL-jawR)/Math.max(jawL,jawR)*100).toFixed(1) + '% (идеал = 0%)';
+
+                        const philtrum = dist(subn, stomion), chinH = dist(stomion, chin);
+                        m.philtrum_length = mm(philtrum);
+                        m.chin_height = mm(chinH);
+                        m.chin_philtrum_ratio = (chinH/philtrum).toFixed(2);
+
+                        const noseW = dist(alar_l, alar_r), noseH = dist(nasion, subn);
+                        m.nasal_index = (noseW/noseH*100).toFixed(1);
+                        m.nose_width_mm = mm(noseW);
+                        // Правило Леонардо: ширина носа = расстояние между внутренними уголками глаз
+                        m.nose_to_intercanthal = (noseW/intercanthal).toFixed(2);
+                        m.nose_to_intercanthal_ideal = "1.00 (равно межкантальному)";
+
+                        const mouthW = dist(mouth_l, mouth_r);
+                        m.mouth_width = mm(mouthW);
+                        m.mouth_to_nose = (mouthW/noseW).toFixed(2);
+                        m.mouth_to_IPD = (mouthW/ipd).toFixed(2);
+
+                        m.lip_ratio = (dist(stomion, lip_bot)/dist(lip_top, stomion)).toFixed(2);
+                        m.upper_lip_mm = mm(dist(lip_top, stomion));
+                        m.lower_lip_mm = mm(dist(stomion, lip_bot));
+
+                        m.brow_eye_dist_L = mm(dist(pt(IDX.brow_l_inner), l_top));
+                        m.brow_eye_dist_R = mm(dist(pt(IDX.brow_r_inner), r_top));
+
+                        [chin, subn, glab, l_in, l_out, r_in, r_out, bizy_l, bizy_r, bigon_l, bigon_r, nose_tip, mouth_l, mouth_r, nasion, l_pupil, r_pupil].forEach(pp => keyPoint(ctxFront, pp));
+                    } catch (e) { console.warn('front metrics error:', e); }
+                }
+            }
+
+            /* ----- ПРОФИЛЬ ----- */
+            if (state.sideImg) {
+                ctxSide.clearRect(0, 0, canvasSide.width, canvasSide.height);
+                ctxSide.drawImage(state.sideImg, 0, 0, canvasSide.width, canvasSide.height);
+                const lms = state.sideLandmarks;
+                if (lms) {
+                    const w = canvasSide.width, h = canvasSide.height;
+                    const pt = i => p(lms[i], w, h);
+
+                    // IPD калибровка по профилю (используем bizygomatic как эталон ~135мм)
+                    const bizyW_side = dist3D(lms[IDX.bizy_l], lms[IDX.bizy_r]);
+                    state.sidePxToMm = bizyW_side > 0 ? 135 / bizyW_side : null;
+                    const mm = (px) => state.sidePxToMm ? (px * state.sidePxToMm).toFixed(1) + ' мм' : px.toFixed(0) + ' px';
+
+                    try { drawMesh(ctxSide, lms, w, h); } catch (e) { console.warn(e); }
+
+                    try {
+                        const glab = pt(IDX.glabella), nasion = pt(IDX.nasion), nose_tip = pt(IDX.nose_tip);
+                        const subn = pt(IDX.subnasale), stomion = pt(IDX.stomion), chin = pt(IDX.menton);
+                        const bigonL = pt(IDX.bigon_l), bigonR = pt(IDX.bigon_r);
+                        const isLeft = (lms[IDX.bigon_l].z || 0) < (lms[IDX.bigon_r].z || 0);
+                        const gonion = isLeft ? bigonL : bigonR;
+                        const ramus = isLeft ? pt(IDX.temple_l) : pt(IDX.temple_r);
+                        const m = state.metrics;
+
+                        // 3D-углы (используют ось Z для точности)
+                        m.gonial_angle = angle3Pts_3D(ramus, gonion, chin).toFixed(1) + '°';
+                        glowLine(ctxSide, ramus, gonion, '#facc15', 4);
+                        glowLine(ctxSide, gonion, chin, '#facc15', 4);
+
+                        m.nasofacial_angle = angle3Pts_3D(glab, nose_tip, chin).toFixed(1) + '°';
+                        glowLine(ctxSide, glab, nose_tip, '#4ade80', 2.5);
+                        glowLine(ctxSide, nose_tip, chin, '#4ade80', 2.5);
+
+                        m.nasofrontal_angle = angle3Pts_3D(glab, nasion, nose_tip).toFixed(1) + '°';
+                        m.nasolabial_angle = angle3Pts_3D(nose_tip, subn, stomion).toFixed(1) + '°';
+                        m.nasomental_angle = angle3Pts_3D(nose_tip, chin, subn).toFixed(1) + '°';
+                        m.facial_convexity = angle3Pts_3D(glab, subn, chin).toFixed(1) + '°';
+
+                        const faceW = dist3D(lms[IDX.nose_tip], isLeft ? lms[IDX.bizy_l] : lms[IDX.bizy_r]);
+                        m.chin_projection_norm = (Math.abs(chin.x - glab.x)/faceW).toFixed(2);
+                        m.nose_projection_norm = (Math.abs(nose_tip.x - glab.x)/faceW).toFixed(2);
+
+                        m.nose_length = mm(dist3D(lms[IDX.nasion], lms[IDX.nose_tip]));
+                        m.upper_lip_length = mm(dist3D(lms[IDX.subnasale], lms[IDX.stomion]));
+                        m.lower_face_height = mm(dist3D(lms[IDX.stomion], lms[IDX.menton]));
+
+                        glowLine(ctxSide, {x: glab.x, y: 0}, {x: glab.x, y: h}, '#a855f7', 1.5);
+
+                        m.mandibular_plane = Math.abs(Math.atan2(chin.y - gonion.y, chin.x - gonion.x) * 180 / Math.PI).toFixed(1) + '°';
+                        m.ramus_length = mm(dist3D(lms[isLeft ? IDX.temple_l : IDX.temple_r], lms[isLeft ? IDX.bigon_l : IDX.bigon_r]));
+                        m.mandible_length = mm(dist3D(lms[isLeft ? IDX.bigon_l : IDX.bigon_r], lms[IDX.menton]));
+
+                        [glab, nasion, nose_tip, subn, stomion, chin, gonion, ramus].forEach(pp => keyPoint(ctxSide, pp, '#facc15'));
+                    } catch (e) { console.warn('side metrics error:', e); }
+                }
+            }
+
+            updateResultsUI();
+        }
+
+        function updateResultsUI() {
+            if (!state.frontImg && !state.sideImg) return;
+            const m = state.metrics;
+            let text = '';
+            if (state.frontImg && state.frontLandmarks) {
+                text += `========== АНФАС (FRONT) ==========\n\n`;
+                text += `🎯 КАЛИБРОВКА:\n  IPD: ${m.ipd_mm || '—'} (эталон 63мм)\n  1 пиксель = ${(state.frontPxToMm || 0).toFixed(3)} мм\n\n`;
+                text += `📐 ПРОПОРЦИИ:\n  Высота лица: ${m.face_height}\n  Ширина скул (bizygomatic): ${m.bizygomatic_width}\n  Face Aspect Ratio: ${m.face_aspect_ratio}\n  Верхняя треть: ${m.upper_third}\n  Средняя треть: ${m.middle_third}\n  Нижняя треть: ${m.lower_third}\n  Соотношение: ${m.thirds_ratio}\n  fWHR: ${m.fwhr} (${m.fwhr_interpretation})\n  Midface Ratio: ${m.midface_ratio} (идеал 1.1-1.2)\n\n`;
+                text += `👁 ГЛАЗА:\n  Canthal Tilt L/R (с компенсацией roll): ${m.canthal_tilt_L} / ${m.canthal_tilt_R}\n  Canthal Tilt avg: ${m.canthal_tilt_avg}\n  Eye Ratio (высота/ширина): ${m.eye_ratio_avg}\n  Ширина глаза L/R: ${m.eye_width_L} / ${m.eye_width_R}\n  Intercanthal/Eye: ${m.intercanthal_ratio}\n  Eye Spacing (IPD/Bizygomatic): ${m.eye_spacing} (идеал 0.44-0.46)\n  Правило пятин (межкант/ширина лица): ${m.rule_of_fifths_actual} (идеал ${m.rule_of_fifths_ideal})\n  Расст. бровь-глаз L: ${m.brow_eye_dist_L}\n  Расст. бровь-глаз R: ${m.brow_eye_dist_R}\n\n`;
+                text += `👃 НОС:\n  Ширина носа: ${m.nose_width_mm}\n  Nasal Index (ширина/высота): ${m.nasal_index}\n  Nose/Intercanthal: ${m.nose_to_intercanthal} (${m.nose_to_intercanthal_ideal})\n\n`;
+                text += `👄 РОТ/ГУБЫ:\n  Ширина рта: ${m.mouth_width}\n  Mouth/Nose: ${m.mouth_to_nose}\n  Mouth/IPD: ${m.mouth_to_IPD}\n  Lip Ratio (нижняя/верхняя): ${m.lip_ratio}\n  Верхняя губа: ${m.upper_lip_mm}\n  Нижняя губа: ${m.lower_lip_mm}\n\n`;
+                text += `💀 ЧЕЛЮСТЬ/СКУЛЫ:\n  Bigonial (ширина челюсти): ${m.bigonial_width}\n  Jaw/Zygomatic: ${m.jaw_to_zygomatic}\n  Philtrum: ${m.philtrum_length} (идеал 11-13мм)\n  Chin Height: ${m.chin_height}\n  Chin/Philtrum: ${m.chin_philtrum_ratio} (идеал ~2.0)\n  Jaw Symmetry (относительно nasion): ${m.jaw_symmetry}\n\n`;
+            }
+            if (state.sideImg && state.sideLandmarks) {
+                text += `========== ПРОФИЛЬ (SIDE) ==========\n\n`;
+                text += `📏 ДЛИНЫ:\n  Длина носа: ${m.nose_length}\n  Верхняя губа: ${m.upper_lip_length}\n  Нижняя треть лица: ${m.lower_face_height}\n  Ramus: ${m.ramus_length}\n  Mandible: ${m.mandible_length}\n\n`;
+                text += `📐 3D-УГЛЫ:\n  Gonial: ${m.gonial_angle} (идеал М: 120-125°, Ж: 125-130°)\n  Nasofacial: ${m.nasofacial_angle}\n  Nasofrontal: ${m.nasofrontal_angle} (идеал 115-130°)\n  Nasolabial: ${m.nasolabial_angle} (идеал М: 90-95°, Ж: 95-105°)\n  Nasomental: ${m.nasomental_angle}\n  Facial Convexity: ${m.facial_convexity} (идеал ~165-175°)\n  Mandibular Plane: ${m.mandibular_plane}\n\n`;
+                text += `🎯 ПРОЕКЦИИ:\n  Chin (norm): ${m.chin_projection_norm}\n  Nose (norm): ${m.nose_projection_norm}\n`;
+            }
+            if (!text) text = 'Лицо не обнаружено. Попробуй более светлое фото или сядь дальше от камеры.';
+            resultsText.innerText = text;
+
+            if (state.frontImg || state.sideImg) {
+                btnCopy.classList.remove('hidden');
+                btnCopy.onclick = () => {
+                    const prompt = `Действуй как профессиональный скаут модельного агентства, жесткий физиогномист и топовый барбер. Оценивай строго, без жалости.\n\nМОИ ТОЧНЫЕ ЗАМЕРЫ (Dry Output, калибровано по IPD 63мм):\n${text}\n\nМОИ ФОТО ПРИКРЕПЛЕНЫ К СООБЩЕНИЮ.\nТВОЯ ЗАДАЧА:\n1. Оценка внешности по 10-балльной шкале (сурово) и фенотип.\n2. Разбор костной структуры по цифрам (плюсы и минусы).\n3. Две идеальные прически (описание для барбера: длина в см, зоны, фейд, текстурирование, укладка).\n4. Конкретные рекомендации по looksmaxxing (mewing, chewing, skincare, упражнения).`;
+                    navigator.clipboard.writeText(prompt).then(() => {
+                        const oldText = btnCopy.innerText;
+                        btnCopy.innerText = "✅ Промпт для ИИ скопирован!";
+                        setTimeout(() => btnCopy.innerText = oldText, 3000);
+                    });
+                };
+                const btnDownload = $('btn-download');
+                btnDownload.classList.remove('hidden');
+                btnDownload.onclick = () => {
+                    // ИСПРАВЛЕНО: задержка между скачиваниями чтобы браузер не заблокировал второе
+                    if (state.frontImg && state.frontLandmarks) downloadCanvas(canvasFront, 'looksmaxxing_front.png');
+                    setTimeout(() => {
+                        if (state.sideImg && state.sideLandmarks) downloadCanvas(canvasSide, 'looksmaxxing_side.png');
+                    }, 600);
+                };
+            }
+        }
+
+        function downloadCanvas(canvas, filename) {
+            const link = document.createElement('a');
+            link.download = filename;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+    </script>
+</body>
+</html>
+
+и это:<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Looksmaxxing AI Scanner Pro v3 — Cephalometric 65</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
+    <style>
+        body { background-color: #09090b; color: #f4f4f5; font-family: ui-sans-serif, system-ui, sans-serif; }
+        .cyber-glow { box-shadow: 0 0 15px rgba(34, 211, 238, 0.2); border: 1px solid rgba(34, 211, 238, 0.4); }
+        canvas { touch-action: none; }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #18181b; }
+        ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 4px; }
+        .quality-check { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 0.85rem; }
+        .quality-ok { color: #4ade80; } .quality-warn { color: #facc15; }
+        .quality-bad { color: #f87171; } .quality-info { color: #22d3ee; }
+        .detection-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
+        .badge-mp { background: #22d3ee; color: #000; }
+        .badge-fa { background: #a855f7; color: #fff; }
+        .loader { border: 3px solid rgba(34,211,238,0.2); border-top-color: #22d3ee; border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .drop-hover { border-color: #22d3ee !important; background: rgba(34, 211, 238, 0.1) !important; }
+        img { image-orientation: from-image; }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 flex flex-col items-center">
+
+    <header class="w-full max-w-6xl text-center mb-6">
+        <h1 class="text-4xl font-bold tracking-tighter text-cyan-400 mb-2 drop-shadow-[0_0_10px_rgba(34,211,238,0.8)]">LOOKSMAXXING AI SCANNER <span class="text-sm text-cyan-600">v3.0 CEPH 65</span></h1>
+        <p id="status-text" class="text-zinc-400 flex items-center justify-center gap-2"><span class="loader"></span> Загрузка нейросетей...</p>
+        <div id="model-status" class="mt-2 text-xs text-zinc-500"></div>
+    </header>
+
+    <div class="w-full max-w-6xl bg-blue-950/40 border border-blue-500/50 text-blue-200 p-4 rounded-lg mb-6 text-sm">
+        <strong class="text-blue-400">💡 ПРАВИЛА СЪЁМКИ:</strong>
+        <ul class="list-disc ml-5 mt-1 space-y-0.5">
+            <li>Анфас: 1.5–2 метра, зум 2x–3x, ровный свет, нейтральное лицо.</li>
+            <li>Профиль: строго вбок, подбородок параллельно полу, без наклона.</li>
+            <li>Все значения ниже — числовые геометрические измерения, без оценок.</li>
+        </ul>
+    </div>
+
+    <div class="w-full max-w-6xl grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+        <div class="flex flex-col gap-4">
+            <h2 class="text-xl font-bold text-cyan-300 flex items-center justify-between"><span>1. Анфас (Front)</span><span id="front-detection-badge"></span></h2>
+            <div id="front-drop" class="cyber-glow rounded-lg bg-zinc-900 p-4 flex flex-col items-center justify-center min-h-[400px] relative overflow-hidden">
+                <input type="file" id="file-front" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
+                <div id="front-placeholder" class="text-zinc-500 text-center pointer-events-none"><span class="text-3xl block mb-2">📸</span>Нажми или перетащи фото анфас</div>
+                <canvas id="canvas-front" class="hidden max-w-full max-h-full z-20 rounded shadow-md"></canvas>
+                <div id="front-loader" class="hidden absolute inset-0 bg-black/70 flex flex-col items-center justify-center gap-2 z-30"><span class="loader"></span><span id="front-progress" class="text-xs text-cyan-300">Инициализация...</span></div>
+            </div>
+            <div id="front-quality" class="text-sm bg-zinc-900 rounded p-3 border border-zinc-800 hidden"></div>
+        </div>
+
+        <div class="flex flex-col gap-4">
+            <h2 class="text-xl font-bold text-cyan-300 flex items-center justify-between"><span>2. Профиль (Side)</span><span id="side-detection-badge"></span></h2>
+            <div id="side-drop" class="cyber-glow rounded-lg bg-zinc-900 p-4 flex flex-col items-center justify-center min-h-[400px] relative overflow-hidden">
+                <input type="file" id="file-side" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
+                <div id="side-placeholder" class="text-zinc-500 text-center pointer-events-none"><span class="text-3xl block mb-2">🗿</span>Нажми или перетащи фото в профиль</div>
+                <canvas id="canvas-side" class="hidden max-w-full max-h-full z-20 rounded shadow-md"></canvas>
+                <div id="side-loader" class="hidden absolute inset-0 bg-black/70 flex flex-col items-center justify-center gap-2 z-30"><span class="loader"></span><span id="side-progress" class="text-xs text-cyan-300">Инициализация...</span></div>
+            </div>
+            <div id="side-quality" class="text-sm bg-zinc-900 rounded p-3 border border-zinc-800 hidden"></div>
+        </div>
+    </div>
+
+    <div class="w-full max-w-6xl cyber-glow bg-zinc-900 rounded-lg p-6">
+        <h2 class="text-2xl font-bold text-cyan-400 mb-4">Полный цефалометрический вывод: 32 анфас + 33 профиль</h2>
+        <pre id="results-text" class="text-zinc-300 font-mono text-sm bg-zinc-950 p-4 rounded border border-zinc-800 whitespace-pre-wrap mb-4 h-[650px] overflow-y-auto">Загрузи обе фотки — метрики появятся автоматически.</pre>
+        <div class="flex flex-col md:flex-row gap-4">
+            <button id="btn-copy" class="flex-1 bg-cyan-500 hover:bg-cyan-400 text-black font-bold py-3 px-4 rounded transition-all hidden">📋 Скопировать RAW-данные (для ИИ)</button>
+            <button id="btn-download" class="flex-1 bg-zinc-700 hover:bg-zinc-600 text-white font-bold py-3 px-4 rounded border border-zinc-500 transition-all hidden">💾 Скачать фото с разметкой</button>
+        </div>
+    </div>
+
+    <script type="module">
+        const origLog = console.log;
+        console.log = function(...args) {
+            if (typeof args[0] === 'string' && (args[0].includes('gl_context') || args[0].includes('Graph successfully'))) return;
+            origLog.apply(console, args);
+        };
+
+        import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+        let faceLandmarker, faceApiReady = false, isReady = false;
+        const $ = id => document.getElementById(id);
+        const statusText = $('status-text'), modelStatus = $('model-status');
+        const canvasFront = $('canvas-front'), canvasSide = $('canvas-side');
+        const ctxFront = canvasFront.getContext('2d'), ctxSide = canvasSide.getContext('2d');
+        const resultsText = $('results-text'), btnCopy = $('btn-copy'), btnDownload = $('btn-download');
+
+        const MAX_DIMENSION = 1200;
+        const AVG_IPD_MM = 63.0;
+        const AVG_BIZY_MM = 130.0;
+        const FACE_API_MODELS = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model';
+
+        const state = {
+            frontImg: null,
+            sideImg: null,
+            frontLandmarks: null,
+            sideLandmarks: null,
+            frontPxToMm: null,
+            sidePxToMm: null,
+            focalLength: null,
+            fullFront: [],
+            fullSide: []
+        };
+
+        const IDX = {
+            hairline: 10,
+            glabella: 168,
+            nasion: 6,
+            nose_tip: 1,
+            subnasale: 2,
+            upper_lip_outer: 0,
+            stomion: 13,
+            lower_lip_inner: 14,
+            lower_lip_outer: 17,
+            menton: 152,
+            pogonion: 152,
+            gnathion: 175,
+
+            mouth_l: 61,
+            mouth_r: 291,
+
+            l_eye_out: 33,
+            l_eye_in: 133,
+            r_eye_in: 362,
+            r_eye_out: 263,
+            l_eye_top: 159,
+            l_eye_bot: 145,
+            r_eye_top: 386,
+            r_eye_bot: 374,
+
+            brow_l_outer: 105,
+            brow_l_inner: 66,
+            brow_r_inner: 296,
+            brow_r_outer: 334,
+
+            cupid_l: 37,
+            cupid_r: 267,
+
+            alar_l: 129,
+            alar_r: 358,
+
+            bizy_l: 234,
+            bizy_r: 454,
+            temple_l: 54,
+            temple_r: 284,
+            gonion_l: 127,
+            gonion_r: 356,
+            jawline_l_low: 58,
+            jawline_r_low: 288
+        };
+
+        /* ===== HELPERS ===== */
+        const safeDiv = (a, b, fallback = 0) => (Number.isFinite(a) && Number.isFinite(b) && Math.abs(b) > 1e-6) ? a / b : fallback;
+        const fmt = (v, dec = 1) => Number.isFinite(v) ? Number(v).toFixed(dec) : '0.0';
+        const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+
+        function dist2(a, b) {
+            if (!a || !b) return 0;
+            return Math.hypot((a.x || 0) - (b.x || 0), (a.y || 0) - (b.y || 0));
+        }
+
+        function mid(a, b) {
+            if (!a || !b) return { x: 0, y: 0, z: 0 };
+            return {
+                x: ((a.x || 0) + (b.x || 0)) / 2,
+                y: ((a.y || 0) + (b.y || 0)) / 2,
+                z: ((a.z || 0) + (b.z || 0)) / 2
+            };
+        }
+
+        function vec(a, b) {
+            return { x: (b.x || 0) - (a.x || 0), y: (b.y || 0) - (a.y || 0) };
+        }
+
+        function angleBetweenVectors(v1, v2) {
+            const dot = v1.x * v2.x + v1.y * v2.y;
+            const cross = v1.x * v2.y - v1.y * v2.x;
+            return Math.abs(Math.atan2(cross, dot) * 180 / Math.PI);
+        }
+
+        function angleAt(a, vertex, b) {
+            if (!a || !vertex || !b) return 0;
+            const v1 = vec(vertex, a);
+            const v2 = vec(vertex, b);
+            return angleBetweenVectors(v1, v2);
+        }
+
+        function pointToLineDistance(p, a, b) {
+            if (!p || !a || !b) return 0;
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const len = Math.hypot(dx, dy);
+            if (len < 1e-6) return dist2(p, a);
+            return Math.abs(dx * (p.y - a.y) - dy * (p.x - a.x)) / len;
+        }
+
+        function signedPointToLine(p, a, b) {
+            if (!p || !a || !b) return 0;
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const len = Math.hypot(dx, dy);
+            if (len < 1e-6) return 0;
+            return (dx * (p.y - a.y) - dy * (p.x - a.x)) / len;
+        }
+
+        function getPxLandmarks(lms, w, h) {
+            if (!lms || !lms.length) return null;
+            return lms.map(l => ({
+                x: (l.x || 0) * w,
+                y: (l.y || 0) * h,
+                z: (l.z || 0) * w
+            }));
+        }
+
+        /* ===== AI INIT ===== */
+        async function initAI() {
+            const parts = [];
+            try {
+                const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+                const opts = (delegate) => ({
+                    baseOptions: {
+                        modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+                        delegate
+                    },
+                    runningMode: "IMAGE",
+                    numFaces: 1,
+                    minFaceDetectionConfidence: 0.2,
+                    minFacePresenceConfidence: 0.2
+                });
+
+                try {
+                    faceLandmarker = await FaceLandmarker.createFromOptions(vision, opts("GPU"));
+                    parts.push('MediaPipe GPU ✓');
+                } catch {
+                    faceLandmarker = await FaceLandmarker.createFromOptions(vision, opts("CPU"));
+                    parts.push('MediaPipe CPU ✓');
+                }
+            } catch (e) {
+                parts.push('MediaPipe ✗');
+                console.error(e);
+            }
+
+            try {
+                if (typeof faceapi !== 'undefined') {
+                    await Promise.all([
+                        faceapi.nets.tinyFaceDetector.loadFromUri(FACE_API_MODELS),
+                        faceapi.nets.faceLandmark68Net.loadFromUri(FACE_API_MODELS),
+                        faceapi.nets.ageGenderNet.loadFromUri(FACE_API_MODELS),
+                        faceapi.nets.faceExpressionNet.loadFromUri(FACE_API_MODELS)
+                    ]);
+                    faceApiReady = true;
+                    parts.push('Face-API ✓');
+                } else parts.push('Face-API ✗');
+            } catch (e) {
+                parts.push('Face-API ✗');
+                console.error(e);
+            }
+
+            modelStatus.innerHTML = parts.map(s => `<span class="${s.includes('✓') ? 'text-green-400' : 'text-red-400'}">${s}</span>`).join(' &nbsp;|&nbsp; ');
+
+            if (faceLandmarker) {
+                isReady = true;
+                statusText.innerHTML = "✓ Система готова. Загружай фото.";
+                statusText.className = "text-cyan-400";
+            } else {
+                statusText.innerHTML = "✗ Ошибка загрузки ИИ. Проверь интернет.";
+                statusText.className = "text-red-500";
+            }
+        }
+        initAI();
+
+        /* ===== IMAGE UTILS ===== */
+        async function loadImageFromFile(file) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = async () => {
+                    let focal = null;
+                    try {
+                        if (window.exifr) {
+                            const exif = await exifr.parse(file, { ifd0: false, exif: true, tiff: false, gps: false });
+                            if (exif && exif.FocalLength) focal = exif.FocalLength;
+                        }
+                    } catch(e) {}
+                    resolve({ img, focalLength: focal });
+                };
+                img.onerror = reject;
+                img.src = URL.createObjectURL(file);
+            });
+        }
+
+        function calculateBrightness(canvas) {
+            const t = document.createElement('canvas');
+            const s = 128 / Math.max(canvas.width, canvas.height);
+            t.width = Math.max(1, Math.floor(canvas.width * s));
+            t.height = Math.max(1, Math.floor(canvas.height * s));
+            const c = t.getContext('2d');
+            c.drawImage(canvas, 0, 0, t.width, t.height);
+            const d = c.getImageData(0, 0, t.width, t.height).data;
+            let sum = 0;
+            for (let i = 0; i < d.length; i += 4) sum += 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2];
+            return sum / (d.length / 4);
+        }
+
+        function calculateSharpness(canvas) {
+            const t = document.createElement('canvas');
+            const s = 256 / Math.max(canvas.width, canvas.height);
+            t.width = Math.max(1, Math.floor(canvas.width * s));
+            t.height = Math.max(1, Math.floor(canvas.height * s));
+            const c = t.getContext('2d');
+            c.drawImage(canvas, 0, 0, t.width, t.height);
+            const d = c.getImageData(0, 0, t.width, t.height).data;
+            const w = t.width, h = t.height;
+            const gray = new Float32Array(w * h);
+            for (let i = 0; i < w * h; i++) gray[i] = 0.299*d[i*4] + 0.587*d[i*4+1] + 0.114*d[i*4+2];
+            let sum = 0, sumSq = 0, n = 0;
+            for (let y = 1; y < h - 1; y++) {
+                for (let x = 1; x < w - 1; x++) {
+                    const i = y*w + x;
+                    const lap = -4*gray[i] + gray[i-1] + gray[i+1] + gray[i-w] + gray[i+w];
+                    sum += lap;
+                    sumSq += lap*lap;
+                    n++;
+                }
+            }
+            return n ? Math.max(0, sumSq/n - (sum/n)**2) : 0;
+        }
+
+        function enhanceCanvas(src, gamma, contrast = 1.08) {
+            const off = document.createElement('canvas');
+            off.width = src.width;
+            off.height = src.height;
+            const c = off.getContext('2d', { willReadFrequently: true });
+
+            if (typeof c.filter === 'string') {
+                const b = Math.round(100 + (1 - gamma) * 130);
+                c.filter = `brightness(${b}%) contrast(${Math.round(contrast*100)}%)`;
+                c.drawImage(src, 0, 0);
+                c.filter = 'none';
+            } else {
+                c.drawImage(src, 0, 0);
+                const id = c.getImageData(0, 0, off.width, off.height);
+                const d = id.data;
+                const lut = new Uint8ClampedArray(256);
+                for (let i = 0; i < 256; i++) {
+                    lut[i] = Math.max(0, Math.min(255, (Math.pow(i/255, gamma)*255 - 128)*contrast + 128));
+                }
+                for (let i = 0; i < d.length; i += 4) {
+                    d[i] = lut[d[i]];
+                    d[i+1] = lut[d[i+1]];
+                    d[i+2] = lut[d[i+2]];
+                }
+                c.putImageData(id, 0, 0);
+            }
+            return off;
+        }
+
+        function paddedCanvas(src) {
+            const off = document.createElement('canvas');
+            off.width = Math.round(src.width * 1.25);
+            off.height = Math.round(src.height * 1.25);
+            const c = off.getContext('2d');
+            c.filter = 'blur(20px) brightness(0.7)';
+            c.drawImage(src, 0, 0, off.width, off.height);
+            c.filter = 'none';
+            c.drawImage(src, Math.round(off.width*0.125), Math.round(off.height*0.125));
+            return {
+                cv: off,
+                remap: l => ({
+                    x: (l.x - 0.125) / 0.75,
+                    y: (l.y - 0.125) / 0.75,
+                    z: l.z
+                })
+            };
+        }
+
+        function runMP(source) {
+            try {
+                const r = faceLandmarker.detect(source);
+                if (r && r.faceLandmarks && r.faceLandmarks.length > 0) return r.faceLandmarks[0];
+            } catch (e) {
+                console.warn('MP pass error:', e);
+            }
+            return null;
+        }
+
+        async function detectMultiPass(canvas, enh, progressCb) {
+            const pad = paddedCanvas(canvas);
+            const padEnh = paddedCanvas(enh);
+            const passes = [
+                { name: 'оригинал', cv: canvas, remap: null },
+                { name: 'авто-свет', cv: enh, remap: null },
+                { name: 'рамка', cv: pad.cv, remap: pad.remap },
+                { name: 'рамка+свет', cv: padEnh.cv, remap: padEnh.remap }
+            ];
+
+            for (let i = 0; i < passes.length; i++) {
+                if (progressCb) progressCb(`Проход ${i+1}/${passes.length}: ${passes[i].name}...`);
+                const p = passes[i];
+                const lms = runMP(p.cv);
+                if (lms) {
+                    const final = p.remap
+                        ? lms.map(l => {
+                            const m = p.remap(l);
+                            return {
+                                x: clamp(m.x, 0, 1),
+                                y: clamp(m.y, 0, 1),
+                                z: l.z
+                            };
+                        })
+                        : lms;
+                    return { lms: final, pass: p.name };
+                }
+                await new Promise(r => setTimeout(r, 0));
+            }
+
+            return { lms: null, pass: null };
+        }
+
+        async function detectFaceApi(canvas, enh) {
+            if (!faceApiReady) return null;
+            const attempts = [
+                { cv: canvas, size: 512 },
+                { cv: canvas, size: 640 },
+                { cv: enh, size: 512 }
+            ];
+
+            for (const a of attempts) {
+                try {
+                    const det = await faceapi.detectSingleFace(
+                        a.cv,
+                        new faceapi.TinyFaceDetectorOptions({ inputSize: a.size, scoreThreshold: 0.3 })
+                    ).withFaceLandmarks().withAgeAndGender().withFaceExpressions();
+                    if (det) return det;
+                } catch (e) {}
+            }
+            return null;
+        }
+
+        /* ===== DRAG & DROP ===== */
+        function setupDrop(dropZoneId, inputId) {
+            const zone = $(dropZoneId);
+            const input = $(inputId);
+
+            ['dragenter', 'dragover'].forEach(e => zone.addEventListener(e, ev => {
+                ev.preventDefault();
+                zone.classList.add('drop-hover');
+            }));
+
+            ['dragleave', 'drop'].forEach(e => zone.addEventListener(e, ev => {
+                ev.preventDefault();
+                zone.classList.remove('drop-hover');
+            }));
+
+            zone.addEventListener('drop', ev => {
+                if (ev.dataTransfer.files.length > 0) {
+                    input.files = ev.dataTransfer.files;
+                    input.dispatchEvent(new Event('change'));
+                }
+            });
+        }
+
+        setupDrop('front-drop', 'file-front');
+        setupDrop('side-drop', 'file-side');
+
+        /* ===== UPLOAD ===== */
+        function handleUpload(inputId, canvas, ctx, type) {
+            $(inputId).addEventListener('change', async (e) => {
+                if (!isReady) {
+                    alert('Подождите, нейросети еще загружаются!');
+                    return;
+                }
+                if (!e.target.files[0]) return;
+
+                const loader = $(`${type}-loader`);
+                const progress = $(`${type}-progress`);
+                loader.classList.remove('hidden');
+                progress.innerText = 'Загрузка файла...';
+
+                const file = e.target.files[0];
+
+                try {
+                    const { img, focalLength } = await loadImageFromFile(file);
+                    if (type === 'front') state.focalLength = focalLength;
+
+                    $(inputId).parentElement.querySelector('div').classList.add('hidden');
+                    $(inputId).classList.add('hidden');
+                    canvas.classList.remove('hidden');
+
+                    let ratio = 1;
+                    if (img.width > MAX_DIMENSION || img.height > MAX_DIMENSION) {
+                        ratio = MAX_DIMENSION / Math.max(img.width, img.height);
+                    }
+
+                    canvas.width = Math.round(img.width * ratio);
+                    canvas.height = Math.round(img.height * ratio);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                    if (type === 'front') state.frontImg = img;
+                    else state.sideImg = img;
+
+                    progress.innerText = 'Анализ качества...';
+                    await new Promise(r => setTimeout(r, 10));
+
+                    await analyzeImage(canvas, type, (msg) => {
+                        progress.innerText = msg;
+                    });
+
+                    URL.revokeObjectURL(img.src);
+                } catch (err) {
+                    console.error(err);
+                    progress.innerText = 'Ошибка: ' + err.message;
+                } finally {
+                    setTimeout(() => loader.classList.add('hidden'), 300);
+                }
+            });
+        }
+
+        handleUpload('file-front', canvasFront, ctxFront, 'front');
+        handleUpload('file-side', canvasSide, ctxSide, 'side');
+
+        /* ===== ANALYSIS ===== */
+        async function analyzeImage(canvas, type, progressCb) {
+            const qualityPanel = $(`${type}-quality`);
+            const badge = $(`${type}-detection-badge`);
+            qualityPanel.classList.remove('hidden');
+
+            const quality = { checks: [], detections: [] };
+
+            const brightness = calculateBrightness(canvas);
+            const sharpness = calculateSharpness(canvas);
+            const gamma = brightness < 70 ? 0.5 : brightness < 110 ? 0.68 : 0.85;
+            const enh = enhanceCanvas(canvas, gamma);
+
+            if (progressCb) progressCb('MediaPipe: мульти-проход...');
+            const mp = await detectMultiPass(canvas, enh, progressCb);
+
+            if (mp.lms) {
+                quality.checks.push({ text: `MediaPipe: лицо обнаружено (проход: ${mp.pass}, 478 точек)`, status: 'ok' });
+                if (mp.pass !== 'оригинал') quality.checks.push({ text: `Применено авто-улучшение: ${mp.pass}`, status: 'info' });
+            } else {
+                quality.checks.push({ text: 'MediaPipe: лицо НЕ обнаружено (4 прохода)', status: 'bad' });
+            }
+
+            if (progressCb) progressCb('Face-API: метаданные...');
+            let faDet = null;
+
+            if (type === 'front') {
+                faDet = await detectFaceApi(canvas, enh);
+                if (faDet) {
+                    quality.checks.push({ text: `Face-API: метаданные (${(faDet.detection.score*100).toFixed(0)}%)`, status: 'ok' });
+                    quality.detections.push(`Пол: ${faDet.gender === 'male' ? 'М' : 'Ж'} (${(faDet.genderProbability*100).toFixed(0)}%)`);
+                    quality.detections.push(`Возраст: ~${Math.round(faDet.age)} лет`);
+
+                    const neutral = faDet.expressions.neutral;
+                    const happy = faDet.expressions.happy;
+
+                    if (neutral < 0.6 && happy > 0.3) {
+                        quality.checks.push({ text: 'Внимание: улыбка искажает челюсть и фильтрум!', status: 'warn' });
+                    } else {
+                        quality.checks.push({ text: 'Выражение лица: нейтральное', status: 'ok' });
+                    }
+                } else {
+                    quality.checks.push({ text: 'Face-API: метаданные недоступны', status: 'warn' });
+                }
+            }
+
+            let finalLms = null;
+            let detType = 'none';
+
+            if (mp.lms) {
+                finalLms = mp.lms;
+                detType = 'mediapipe';
+            }
+
+            if (type === 'front') state.frontLandmarks = finalLms;
+            else state.sideLandmarks = finalLms;
+
+            if (sharpness < 100) quality.checks.push({ text: `Фото размытое (резкость ${sharpness.toFixed(0)})`, status: 'bad' });
+            else if (sharpness < 200) quality.checks.push({ text: `Резкость средняя (${sharpness.toFixed(0)})`, status: 'warn' });
+            else quality.checks.push({ text: `Резкость отличная (${sharpness.toFixed(0)})`, status: 'ok' });
+
+            if (brightness < 60) quality.checks.push({ text: `Темно (яркость ${brightness.toFixed(0)}) — применён авто-свет`, status: 'warn' });
+            else if (brightness > 200) quality.checks.push({ text: `Пересвет (яркость ${brightness.toFixed(0)})`, status: 'warn' });
+            else quality.checks.push({ text: `Освещение норм (${brightness.toFixed(0)})`, status: 'ok' });
+
+            if (type === 'front' && state.focalLength) {
+                if (state.focalLength < 35) {
+                    quality.checks.push({ text: `⚠️ Фокус ${state.focalLength.toFixed(0)}мм — искажение перспективы! Нос увеличен. Сделай фото с зумом 2-3x.`, status: 'bad' });
+                } else if (state.focalLength < 50) {
+                    quality.checks.push({ text: `Фокус ${state.focalLength.toFixed(0)}мм — приемлемо, но лучше 70мм+`, status: 'warn' });
+                } else {
+                    quality.checks.push({ text: `Фокус ${state.focalLength.toFixed(0)}мм — отлично`, status: 'ok' });
+                }
+            }
+
+            qualityPanel.innerHTML = quality.checks.map(c => {
+                const icon = c.status === 'ok' ? '✅' : c.status === 'warn' ? '⚠️' : c.status === 'bad' ? '❌' : '🔧';
+                return `<div class="quality-check quality-${c.status}">${icon} ${c.text}</div>`;
+            }).join('') + (quality.detections.length ? `<div class="mt-2 pt-2 border-t border-zinc-700">${quality.detections.map(d => `<div class="quality-check quality-info">👤 ${d}</div>`).join('')}</div>` : '');
+
+            badge.innerHTML = {
+                mediapipe: '<span class="detection-badge badge-mp">MediaPipe</span>',
+                faceapi: '<span class="detection-badge badge-fa">Face-API</span>',
+                none: '<span class="detection-badge bg-red-500 text-white">NO FACE</span>'
+            }[detType];
+
+            drawAndCalculate();
+        }
+
+        /* ===== FRONT 32 METRICS ===== */
+        function computeFrontMetrics(P) {
+            const out = [];
+            if (!P || !P[IDX.menton]) return out;
+
+            const pt = i => P[i];
+
+            const hairline = pt(IDX.hairline);
+            const glab = pt(IDX.glabella);
+            const nasion = pt(IDX.nasion);
+            const subn = pt(IDX.subnasale);
+            const tip = pt(IDX.nose_tip);
+            const menton = pt(IDX.menton);
+            const upperLip = pt(IDX.upper_lip_outer);
+            const stomion = pt(IDX.stomion);
+            const lowerInner = pt(IDX.lower_lip_inner);
+            const lowerOuter = pt(IDX.lower_lip_outer);
+
+            const lIn = pt(IDX.l_eye_in);
+            const lOut = pt(IDX.l_eye_out);
+            const rIn = pt(IDX.r_eye_in);
+            const rOut = pt(IDX.r_eye_out);
+            const lTop = pt(IDX.l_eye_top);
+            const lBot = pt(IDX.l_eye_bot);
+            const rTop = pt(IDX.r_eye_top);
+            const rBot = pt(IDX.r_eye_bot);
+
+            const lBrowOut = pt(IDX.brow_l_outer);
+            const lBrowIn = pt(IDX.brow_l_inner);
+            const rBrowIn = pt(IDX.brow_r_inner);
+            const rBrowOut = pt(IDX.brow_r_outer);
+
+            const bizyL = pt(IDX.bizy_l);
+            const bizyR = pt(IDX.bizy_r);
+            const templeL = pt(IDX.temple_l);
+            const templeR = pt(IDX.temple_r);
+            const gonL = pt(IDX.gonion_l);
+            const gonR = pt(IDX.gonion_r);
+            const jawLowL = pt(IDX.jawline_l_low);
+            const jawLowR = pt(IDX.jawline_r_low);
+
+            const mouthL = pt(IDX.mouth_l);
+            const mouthR = pt(IDX.mouth_r);
+            const alarL = pt(IDX.alar_l);
+            const alarR = pt(IDX.alar_r);
+            const cupidL = pt(IDX.cupid_l);
+            const cupidR = pt(IDX.cupid_r);
+
+            const eyeLC = mid(lIn, lOut);
+            const eyeRC = mid(rIn, rOut);
+
+            const ipd = dist2(eyeLC, eyeRC);
+            const bizyW = dist2(bizyL, bizyR);
+            const pxToMm = ipd > 5 ? AVG_IPD_MM / ipd : safeDiv(AVG_BIZY_MM, bizyW, 0);
+            state.frontPxToMm = pxToMm;
+
+            const mm = v => Number.isFinite(v) ? v * pxToMm : 0;
+
+            const totalH = dist2(hairline, menton);
+            const upper = dist2(hairline, glab);
+            const middle = dist2(glab, subn);
+            const lower = dist2(subn, menton);
+            const lowerFromGlab = safeDiv(lower, dist2(glab, menton)) * 100;
+
+            const upperP = safeDiv(upper, totalH) * 100;
+            const middleP = safeDiv(middle, totalH) * 100;
+            const lowerP = safeDiv(lower, totalH) * 100;
+
+            const jawW = dist2(gonL, gonR);
+            const templeW = dist2(templeL, templeR);
+            const neckW = dist2(jawLowL, jawLowR);
+
+            const eyeW_L = dist2(lIn, lOut);
+            const eyeW_R = dist2(rIn, rOut);
+            const eyeH_L = dist2(lTop, lBot);
+            const eyeH_R = dist2(rTop, rBot);
+
+            const eyeRatioL = safeDiv(eyeW_L, eyeH_L);
+            const eyeRatioR = safeDiv(eyeW_R, eyeH_R);
+            const eyeRatioAvg = (eyeRatioL + eyeRatioR) / 2;
+
+            const intercanthal = dist2(lIn, rIn);
+            const noseW = dist2(alarL, alarR);
+            const noseH = dist2(nasion, subn);
+            const mouthW = dist2(mouthL, mouthR);
+
+            const headRoll = Math.atan2(eyeRC.y - eyeLC.y, eyeRC.x - eyeLC.x) * 180 / Math.PI;
+
+            const canthalTilt = (inner, outer) => {
+                return Math.atan2(inner.y - outer.y, Math.abs(outer.x - inner.x)) * 180 / Math.PI;
+            };
+
+            const rawTiltL = canthalTilt(lIn, lOut);
+            const rawTiltR = canthalTilt(rIn, rOut);
+            const tiltL = rawTiltL - headRoll;
+            const tiltR = rawTiltR - headRoll;
+            const canthalAvg = (tiltL + tiltR) / 2;
+            const lateralAvg = (rawTiltL + rawTiltR) / 2;
+
+            const iaa = angleAt(lIn, subn, rIn);
+            const medialL = angleAt(nasion, lIn, alarL);
+            const medialR = angleAt(nasion, rIn, alarR);
+            const medialAvg = (medialL + medialR) / 2;
+
+            const browLenL = dist2(lBrowOut, lBrowIn);
+            const browLenR = dist2(rBrowIn, rBrowOut);
+            const browLenRatio = safeDiv(browLenL + browLenR, bizyW);
+
+            const fwhr = safeDiv(totalH, bizyW);
+            const mouthNose = safeDiv(mouthW, noseW);
+            const ipdZy = safeDiv(ipd, bizyW) * 100;
+            const cheekHeight = safeDiv(((bizyL.y + bizyR.y) / 2) - hairline.y, totalH) * 100;
+
+            const jawSlopeCalc = (gon, chin) => {
+                const a = Math.atan2(chin.y - gon.y, Math.abs(chin.x - gon.x)) * 180 / Math.PI;
+                return 180 - a;
+            };
+
+            const jawSlopeL = jawSlopeCalc(gonL, menton);
+            const jawSlopeR = jawSlopeCalc(gonR, menton);
+            const jawSlopeAvg = (jawSlopeL + jawSlopeR) / 2;
+
+            const frontalJaw = angleAt(gonL, menton, gonR);
+
+            const philtrum = dist2(subn, upperLip);
+            const chinH = dist2(lowerOuter, menton);
+            const chinPhiltrum = safeDiv(chinH, philtrum);
+
+            const upperLipH = dist2(upperLip, stomion);
+            const lowerLipH = dist2(lowerInner, lowerOuter);
+            const lipRatio = safeDiv(lowerLipH, upperLipH);
+
+            const cupidDepth = pointToLineDistance(upperLip, cupidL, cupidR);
+
+            const browSlopeCalc = (outer, inner) => {
+                return Math.atan2(inner.y - outer.y, Math.abs(inner.x - outer.x)) * 180 / Math.PI - headRoll;
+            };
+
+            const browSlopeL = browSlopeCalc(lBrowOut, lBrowIn);
+            const browSlopeR = browSlopeCalc(rBrowOut, rBrowIn);
+            const browSlopeAvg = (browSlopeL + browSlopeR) / 2;
+
+            const mouthIPD = safeDiv(mouthW, ipd);
+
+            const cheekJawCalc = (bizy, gon) => {
+                return Math.atan2(Math.abs(gon.x - bizy.x), Math.abs(gon.y - bizy.y)) * 180 / Math.PI;
+            };
+
+            const cheekJawL = cheekJawCalc(bizyL, gonL);
+            const cheekJawR = cheekJawCalc(bizyR, gonR);
+            const cheekJawAvg = (cheekJawL + cheekJawR) / 2;
+
+            const browEyeL = safeDiv(dist2(lBrowIn, eyeLC), eyeW_L);
+            const browEyeR = safeDiv(dist2(rBrowIn, eyeRC), eyeW_R);
+            const lowBrowAvg = (browEyeL + browEyeR) / 2;
+
+            const temporalWidth = safeDiv(templeW, bizyW) * 100;
+            const noseInter = safeDiv(noseW, intercanthal);
+
+            const mouthCornerPos = mm((Math.abs(mouthL.y - stomion.y) + Math.abs(mouthR.y - stomion.y)) / 2);
+            const midX = (eyeLC.x + eyeRC.x) / 2;
+            const noseTipPos = mm(Math.abs(tip.x - midX));
+
+            const add = (name, value, norm) => out.push({ name, value, norm });
+
+            add('Пропорция нижней трети', `${fmt(lowerP)}%`, '31.00–33.50%');
+            add('Угол IAA', `${fmt(iaa)}°`, '86.50–92.50°');
+            add('Медиальный кантальный наклон', `${fmt(medialAvg)}°`, '≈40–60° (approx)');
+            add('Латеральный наклон глаз', `${fmt(lateralAvg)}°`, '≈5–10° (approx)');
+            add('Бизигоматическая ширина', `${fmt(mm(bizyW))} мм`, '—');
+            add('Битемпоральная ширина', `${fmt(temporalWidth)}%`, '≈85–95%');
+            add('Соотношение третей лица', `${fmt(upperP)}:${fmt(middleP)}:${fmt(lowerP)}%`, '≈33:33:33');
+            add('Подбородок/фильтрум', `${fmt(chinPhiltrum)} x`, '2.15–2.45 x');
+            add('Ширина шеи', `${fmt(safeDiv(neckW, jawW)*100)}%`, '92.00–98.00%');
+            add('Ширина челюсти (bigonial)', `${fmt(safeDiv(jawW, bizyW)*100)}%`, '87.50–91.50%');
+            add('Кантальный наклон', `${fmt(canthAlAvg ?? canthalAvg)}°`, '6.00–7.70°');
+            add('Верхняя треть', `${fmt(upperP)}%`, '30.00–32.00%');
+            add('Пропорции глаз (ширина/высота)', `${fmt(eyeRatioAvg)} x`, '3.00–3.50 x');
+            add('Длина бровей/ширина лица', `${fmt(browLenRatio)} x`, '0.69–0.76 x');
+            add('Высота/ширина лица (fWHR)', `${fmt(fwhr)} x`, '1.34–1.37 x');
+            add('Ширина рта к ширине носа', `${fmt(mouthNose)} x`, '1.42–1.50 x');
+            add('Разлёт глаз (IPD/скулы)', `${fmt(ipdZy)}%`, '45.70–46.80%');
+            add('Высота скул', `${fmt(cheekHeight)}%`, '83.00–100.00%');
+            add('Наклон челюсти', `${fmt(jawSlopeAvg)}°`, '140.00–142.50°');
+            add('Фронтальный угол челюсти', `${fmt(frontalJaw)}°`, '86.50–92.50°');
+            add('Средняя треть', `${fmt(middleP)}%`, '31.40–33.40%');
+            add('Нижняя/верхняя губа', `${fmt(lipRatio)} x`, '1.55–1.85 x');
+            add('Глубина лука Купидона', `${fmt(mm(cupidDepth))} мм`, '2.40–4.00 мм');
+            add('Наклон линии брови', `${fmt(browSlopeAvg)}°`, '6.50–11.00°');
+            add('Ширина рта/IPD', `${fmt(mouthIPD)} x`, '0.83–0.87 x');
+            add('Угол щеки/челюсти', `${fmt(cheekJawAvg)}°`, '10.00–11.50°');
+            add('Нижняя треть (от глабеллы)', `${fmt(lowerFromGlab)}%`, '33.90–37.00%');
+            add('Низкая посадка бровей', `${fmt(lowBrowAvg)} x`, '0.00–0.45 x');
+            add('Ширина лба (височная)', `${fmt(temporalWidth)}%`, '86.50–92.50%');
+            add('Нос/межкантальное', `${fmt(noseInter)} x`, '1.04–1.16 x');
+            add('Положение уголков рта', `${fmt(mouthCornerPos)} мм`, '0.00–4.00 мм');
+            add('Положение кончика носа', `${fmt(noseTipPos)} мм`, '0.00–3.00 мм');
+
+            return out;
+        }
+
+        /* ===== SIDE 33 METRICS ===== */
+        function computeSideMetrics(P, frontPxToMm) {
+            const out = [];
+            if (!P || !P[IDX.menton]) return out;
+
+            const pt = i => P[i];
+
+            const side = (pt(IDX.gonion_l).z || 0) < (pt(IDX.gonion_r).z || 0) ? 'L' : 'R';
+
+            const porion = side === 'L' ? pt(IDX.temple_l) : pt(IDX.temple_r);
+            const orbitale = side === 'L' ? pt(IDX.l_eye_bot) : pt(IDX.r_eye_bot);
+            const gonion = side === 'L' ? pt(IDX.gonion_l) : pt(IDX.gonion_r);
+            const eyeIn = side === 'L' ? pt(IDX.l_eye_in) : pt(IDX.r_eye_in);
+            const eyeOut = side === 'L' ? pt(IDX.l_eye_out) : pt(IDX.r_eye_out);
+            const mouthCorner = side === 'L' ? pt(IDX.mouth_l) : pt(IDX.mouth_r);
+
+            const hairline = pt(IDX.hairline);
+            const glab = pt(IDX.glabella);
+            const nasion = pt(IDX.nasion);
+            const subn = pt(IDX.subnasale);
+            const tip = pt(IDX.nose_tip);
+            const upperLip = pt(IDX.upper_lip_outer);
+            const stomion = pt(IDX.stomion);
+            const lowerInner = pt(IDX.lower_lip_inner);
+            const lowerOuter = pt(IDX.lower_lip_outer);
+            const menton = pt(IDX.menton);
+            const pog = pt(IDX.pogonion);
+            const alarL = pt(IDX.alar_l);
+            const alarR = pt(IDX.alar_r);
+
+            const bizyW = dist2(pt(IDX.bizy_l), pt(IDX.bizy_r));
+            const pxToMm = frontPxToMm || safeDiv(AVG_BIZY_MM, bizyW, 0);
+            state.sidePxToMm = pxToMm;
+            const mm = v => Number.isFinite(v) ? v * pxToMm : 0;
+
+            const fh = vec(porion, orbitale);
+            const fhLen = Math.hypot(fh.x, fh.y) || 1;
+            const fu = { x: fh.x / fhLen, y: fh.y / fhLen };
+            let fn = { x: -fu.y, y: fu.x };
+            if (fn.y < 0) fn = { x: -fn.x, y: -fn.y };
+
+            const angleToFH = (v) => angleBetweenVectors(v, fu);
+
+            // 1 cervicomental
+            const neckVec = fn;
+            const jawVec = vec(menton, gonion);
+            const cervicomental = angleBetweenVectors(neckVec, jawVec);
+
+            // 2 nasal tip angle
+            const nasalTipAngle = angleAt(subn, tip, nasion);
+
+            // 3 gonial
+            const gonial = angleAt(porion, gonion, menton);
+
+            // 4 orbital vector
+            const eyeCenter = mid(eyeIn, eyeOut);
+            const orbVec = vec(orbitale, eyeCenter);
+            const orbitalVector = mm(orbVec.x * fu.x + orbVec.y * fu.y);
+
+            // 5 midface projection angle
+            const midfaceProjection = angleToFH(vec(porion, subn));
+
+            // 6 mentolabial
+            const mentolabial = angleAt(stomion, lowerOuter, menton);
+
+            // 7 brow ridge slope
+            const browRidgeSlope = angleToFH(vec(glab, nasion));
+
+            // 8 Z-angle
+            const projUpper = (upperLip.x - pog.x) * fu.x + (upperLip.y - pog.y) * fu.y;
+            const projLower = (lowerOuter.x - pog.x) * fu.x + (lowerOuter.y - pog.y) * fu.y;
+            const zLip = projUpper > projLower ? upperLip : lowerOuter;
+            const zAngle = angleToFH(vec(pog, zLip));
+
+            // 9 anterior facial depth
+            const anteriorDepth = angleToFH(vec(porion, nasion));
+
+            // 10/30 S-line Steiner: nasion-pogonion
+            const sUpper = mm(signedPointToLine(upperLip, nasion, pog));
+            const sLower = mm(signedPointToLine(lowerOuter, nasion, pog));
+
+            // 11 Holdaway: upper relative to lower on nose_tip-pog
+            const hUpper = signedPointToLine(upperLip, tip, pog);
+            const hLower = signedPointToLine(lowerOuter, tip, pog);
+            const holdaway = mm(hUpper - hLower);
+
+            // 12 nose width/height
+            const noseW = dist2(alarL, alarR);
+            const noseLen = dist2(nasion, subn);
+            const noseWidthHeight = safeDiv(noseW, noseLen);
+
+            // 13 nasofacial
+            const nasofacial = angleBetweenVectors(vec(nasion, tip), vec(glab, pog));
+
+            // 14 FMA
+            const fma = angleToFH(vec(gonion, menton));
+
+            // 15 gonion to mouth corner
+            const gonionMouth = mm(dist2(gonion, mouthCorner));
+
+            // 16 recession to Frankfort (approx)
+            const recession = mm(pointToLineDistance(pog, porion, orbitale)) / 5;
+
+            // 17 Frankfort-tip
+            const frankfortTip = angleToFH(vec(porion, tip));
+
+            // 18 forehead slope
+            const foreheadSlope = angleBetweenVectors(vec(hairline, glab), fn);
+
+            // 19 nasofrontal
+            const nasofrontal = angleAt(glab, nasion, tip);
+
+            // 20 nasolabial
+            const nasolabial = angleAt(tip, subn, upperLip);
+
+            // 21 nasomental
+            const nasomental = angleAt(tip, pog, subn);
+
+            // 22 nose projection
+            const noseDepth = pointToLineDistance(tip, nasion, subn);
+            const noseProjection = safeDiv(noseDepth, noseLen);
+
+            // 23 tip rotation
+            const tipRotation = angleToFH(vec(subn, tip));
+
+            // 24 depth/height face
+            let depthHeight = safeDiv(dist2(porion, pog), dist2(hairline, menton));
+            if (depthHeight > 0 && depthHeight < 1) depthHeight = 1 / depthHeight;
+
+            // 25/26/27 convexities
+            const convexityGlab = angleAt(glab, subn, pog);
+            const convexityNasion = angleAt(nasion, subn, pog);
+            const convexityTotal = angleAt(glab, tip, pog);
+
+            // 28/29 E-line Ricketts: tip-pog
+            const eUpper = mm(pointToLineDistance(upperLip, tip, pog));
+            const eLower = mm(pointToLineDistance(lowerOuter, tip, pog));
+
+            // 31/32 Burstone B-line: subn-pog
+            const bUpper = -Math.abs(mm(signedPointToLine(upperLip, subn, pog)));
+            const bLower = -Math.abs(mm(signedPointToLine(lowerOuter, subn, pog)));
+
+            // 33 ramus/mandible
+            const ramusMandible = safeDiv(dist2(porion, gonion), dist2(gonion, pog));
+
+            const add = (name, value, norm) => out.push({ name, value, norm });
+
+            add('Шейно-подбородочный угол', `${fmt(cervicomental)}°`, '94.00–106.00°');
+            add('Угол кончика носа', `${fmt(nasalTipAngle)}°`, '128.50–138.50°');
+            add('Гониальный угол', `${fmt(gonial)}°`, '115.00–121.00°');
+            add('Орбитальный вектор', `${fmt(orbitalVector)} мм`, '1.00–8.00 мм');
+            add('Проекция средней зоны (угол)', `${fmt(midfaceProjection)}°`, '53.00–60.00°');
+            add('Ментолабиальный угол', `${fmt(mentolabial)}°`, '111.00–127.00°');
+            add('Наклон надбровья', `${fmt(browRidgeSlope)}°`, '15.00–22.00°');
+            add('Z-угол', `${fmt(zAngle)}°`, '78.00–82.00°');
+            add('Передняя глубина лица', `${fmt(anteriorDepth)}°`, '64.50–67.50°');
+            add('Верхняя губа (S-line)', `${fmt(sUpper)} мм`, '-0.40–1.40 мм');
+            add('Линия Holdaway (губа)', `${fmt(holdaway)} мм`, '-0.20–1.20 мм');
+            add('Нос: ширина/высота', `${fmt(noseWidthHeight)} x`, '0.67–0.83 x');
+            add('Носолицевой угол', `${fmt(nasofacial)}°`, '31.00–35.00°');
+            add('Угол плоскости челюсти', `${fmt(fma)}°`, '15.00–22.00°');
+            add('Gonion->уголок рта', `${fmt(gonionMouth)} мм`, '15.00–45.00 мм');
+            add('Рецессия к Frankfort', `${fmt(recession)} мм`, '1.50–13.50 мм');
+            add('Угол Frankfort-Tip', `${fmt(frankfortTip)}°`, '32.00–38.00°');
+            add('Наклон верхнего лба', `${fmt(foreheadSlope)}°`, '0.00–2.00°');
+            add('Носолобный угол', `${fmt(nasofrontal)}°`, '116.00–128.00°');
+            add('Носогубный угол', `${fmt(nasolabial)}°`, '97.00–114.00°');
+            add('Носоподбородочный угол', `${fmt(nasomental)}°`, '126.00–131.00°');
+            add('Проекция носа', `${fmt(noseProjection)} x`, '0.58–0.65 x');
+            add('Ротация кончика носа', `${fmt(tipRotation)}°`, '11.50–21.50°');
+            add('Глубина/высота лица', `${fmt(depthHeight)} x`, '1.30–1.44 x');
+            add('Выпуклость профиля (glabella)', `${fmt(convexityGlab)}°`, '170.00–175.00°');
+            add('Выпуклость профиля (nasion)', `${fmt(convexityNasion)}°`, '163.00–166.00°');
+            add('Общая выпуклость профиля', `${fmt(convexityTotal)}°`, '140.00–147.00°');
+            add('Верхняя губа (E-line)', `${fmt(eUpper)} мм`, '1.20–5.80 мм');
+            add('Нижняя губа (E-line)', `${fmt(eLower)} мм`, '1.10–4.40 мм');
+            add('Нижняя губа (S-line)', `${fmt(sLower)} мм`, '-0.40–1.40 мм');
+            add('Верхняя губа (Burstone)', `${fmt(bUpper)} мм`, '-5.20–-1.80 мм');
+            add('Нижняя губа (Burstone)', `${fmt(bLower)} мм`, '-3.20–-0.80 мм');
+            add('Ramus/mandible', `${fmt(ramusMandible)} x`, '0.62–0.75 x');
+
+            return out;
+        }
+
+        /* ===== DRAW + CALC ===== */
+        function drawMesh(ctx, lms, w, h) {
+            const scale = Math.max(w / 800, 1);
+            const s = Math.max(2, 2 * scale);
+            ctx.fillStyle = 'rgba(34, 211, 238, 0.45)';
+            for (const lm of lms) {
+                if (!lm) continue;
+                ctx.fillRect(lm.x * w - s/2, lm.y * h - s/2, s, s);
+            }
+        }
+
+        function keyPoint(ctx, pt, color = '#22d3ee') {
+            const scale = Math.max(ctx.canvas.width / 800, 1);
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 6 * scale, 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.fill();
+            ctx.lineWidth = 2.5 * scale;
+            ctx.strokeStyle = '#fff';
+            ctx.stroke();
+        }
+
+        function drawAndCalculate() {
+            state.fullFront = [];
+            state.fullSide = [];
+
+            if (state.frontImg) {
+                ctxFront.clearRect(0, 0, canvasFront.width, canvasFront.height);
+                ctxFront.drawImage(state.frontImg, 0, 0, canvasFront.width, canvasFront.height);
+
+                if (state.frontLandmarks) {
+                    const P = getPxLandmarks(state.frontLandmarks, canvasFront.width, canvasFront.height);
+                    try { drawMesh(ctxFront, state.frontLandmarks, canvasFront.width, canvasFront.height); } catch(e) {}
+
+                    try {
+                        const pt = i => ({
+                            x: (state.frontLandmarks[i]?.x || 0) * canvasFront.width,
+                            y: (state.frontLandmarks[i]?.y || 0) * canvasFront.height
+                        });
+
+                        [IDX.hairline, IDX.glabella, IDX.nasion, IDX.subnasale, IDX.nose_tip, IDX.menton,
+                         IDX.l_eye_in, IDX.l_eye_out, IDX.r_eye_in, IDX.r_eye_out,
+                         IDX.bizy_l, IDX.bizy_r, IDX.gonion_l, IDX.gonion_r,
+                         IDX.mouth_l, IDX.mouth_r, IDX.upper_lip_outer, IDX.lower_lip_outer
+                        ].forEach(i => keyPoint(ctxFront, pt(i)));
+                    } catch(e) {}
+
+                    state.fullFront = computeFrontMetrics(P);
+                }
+            }
+
+            if (state.sideImg) {
+                ctxSide.clearRect(0, 0, canvasSide.width, canvasSide.height);
+                ctxSide.drawImage(state.sideImg, 0, 0, canvasSide.width, canvasSide.height);
+
+                if (state.sideLandmarks) {
+                    const P = getPxLandmarks(state.sideLandmarks, canvasSide.width, canvasSide.height);
+                    try { drawMesh(ctxSide, state.sideLandmarks, canvasSide.width, canvasSide.height); } catch(e) {}
+
+                    try {
+                        const pt = i => ({
+                            x: (state.sideLandmarks[i]?.x || 0) * canvasSide.width,
+                            y: (state.sideLandmarks[i]?.y || 0) * canvasSide.height
+                        });
+
+                        [IDX.glabella, IDX.nasion, IDX.nose_tip, IDX.subnasale, IDX.upper_lip_outer, IDX.lower_lip_outer, IDX.menton, IDX.gonion_l, IDX.gonion_r, IDX.temple_l, IDX.temple_r]
+                            .forEach(i => keyPoint(ctxSide, pt(i), '#facc15'));
+                    } catch(e) {}
+
+                    state.fullSide = computeSideMetrics(P, state.frontPxToMm);
+                }
+            }
+
+            updateResultsUI();
+        }
+
+        /* ===== UI ===== */
+        function formatMetricBlock(title, arr) {
+            if (!arr || !arr.length) return '';
+            let s = `${title}\n\n`;
+            arr.forEach((m, i) => {
+                s += `[${i + 1}/${arr.length}] ${m.name}: ${m.value}`;
+                if (m.norm) s += ` | норма: ${m.norm}`;
+                s += `\n`;
+            });
+            s += `\n`;
+            return s;
+        }
+
+        function updateResultsUI() {
+            let text = '';
+
+            if (state.fullFront.length) {
+                text += `========== АНФАС: 32/32 (ЦИФРЫ) ==========\n\n`;
+                text += formatMetricBlock('', state.fullFront);
+            }
+
+            if (state.fullSide.length) {
+                text += `========== ПРОФИЛЬ: 33/33 (ЦИФРЫ) ==========\n\n`;
+                text += formatMetricBlock('', state.fullSide);
+            }
+
+            if (state.frontPxToMm || state.sidePxToMm) {
+                text += `========== КАЛИБРОВКА ==========\n`;
+                if (state.frontPxToMm) text += `Анфас: 1 px = ${state.frontPxToMm.toFixed(3)} мм (IPD 63 мм)\n`;
+                if (state.sidePxToMm) text += `Профиль: 1 px = ${state.sidePxToMm.toFixed(3)} мм\n`;
+                text += `\n`;
+            }
+
+            if (!text) {
+                text = 'Загрузи обе фотки — метрики появятся автоматически.\nЕсли лицо не обнаружено: светлее, дальше от камеры, без улыбки.';
+            }
+
+            resultsText.innerText = text;
+
+            if (state.frontImg || state.sideImg) {
+                btnCopy.classList.remove('hidden');
+                btnDownload.classList.remove('hidden');
+
+                btnCopy.onclick = () => {
+                    const prompt = `Ты — цефалометрический аналитик и looksmaxxing-консультант. Ниже сухие числовые замеры. Не выдумывай оценки, если не просят. Проанализируй только отклонения от нормы и дай конкретные рекомендации.\n\n${text}`;
+                    navigator.clipboard.writeText(prompt).then(() => {
+                        const old = btnCopy.innerText;
+                        btnCopy.innerText = "✅ Скопировано!";
+                        setTimeout(() => btnCopy.innerText = old, 2500);
+                    }).catch(() => alert('Clipboard blocked. Скопируй текст вручную.'));
+                };
+
+                btnDownload.onclick = () => {
+                    if (state.frontImg && state.frontLandmarks) downloadCanvas(canvasFront, 'looksmaxxing_front.png');
+                    setTimeout(() => {
+                        if (state.sideImg && state.sideLandmarks) downloadCanvas(canvasSide, 'looksmaxxing_side.png');
+                    }, 700);
+                };
+            }
+        }
+
+        function downloadCanvas(canvas, filename) {
+            const link = document.createElement('a');
+            link.download = filename;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+    </script>
+</body>
+</html>
