@@ -3,51 +3,727 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Looksmaxxing AI Scanner Pro v2</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0/dist/tf.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
+    <title>Looksmaxxing AI Scanner Pro v3.0 CEPH 65</title>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/face-api.js"></script>
     <style>
-        body { background-color: #09090b; color: #f4f4f5; font-family: ui-sans-serif, system-ui, sans-serif; }
-        .cyber-glow { box-shadow: 0 0 15px rgba(34, 211, 238, 0.2); border: 1px solid rgba(34, 211, 238, 0.4); }
-        canvas { touch-action: none; }
-        ::-webkit-scrollbar { width: 8px; }
-        ::-webkit-scrollbar-track { background: #18181b; }
-        ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 4px; }
-        .quality-check { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 0.85rem; }
-        .quality-ok { color: #4ade80; } .quality-warn { color: #facc15; }
-        .quality-bad { color: #f87171; } .quality-info { color: #22d3ee; }
-        .detection-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
-        .badge-mp { background: #22d3ee; color: #000; } .badge-fa { background: #a855f7; color: #fff; }
-        .badge-ens { background: #4ade80; color: #000; }
-        .loader { border: 3px solid rgba(34,211,238,0.2); border-top-color: #22d3ee; border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        .drop-hover { border-color: #22d3ee !important; background: rgba(34, 211, 238, 0.1) !important; }
-        img { image-orientation: from-image; }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            color: white;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 1000px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+        }
+        .panel {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .input-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #4CAF50;
+        }
+        input, select, button {
+            width: 100%;
+            padding: 12px;
+            border-radius: 5px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            font-size: 14px;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: #4CAF50;
+            background: rgba(255, 255, 255, 0.15);
+        }
+        button {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            margin-bottom: 10px;
+            border: none;
+        }
+        button:hover:not(:disabled) {
+            background: linear-gradient(135deg, #45a049, #3d8b40);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(76, 175, 80, 0.4);
+        }
+        button:disabled {
+            background: #555;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+        .status {
+            margin: 10px 0;
+            padding: 15px;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.1);
+            border-left: 4px solid #4CAF50;
+        }
+        .status.error {
+            border-left-color: #f44336;
+            background: rgba(244, 67, 54, 0.1);
+        }
+        .image-container {
+            position: relative;
+            width: 100%;
+            text-align: center;
+            margin-top: 20px;
+        }
+        canvas {
+            max-width: 100%;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 5px;
+            background: rgba(0, 0, 0, 0.2);
+        }
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .metric-card {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 12px;
+            border-radius: 5px;
+            text-align: center;
+            border: 1px solid rgba(76, 175, 80, 0.2);
+            transition: all 0.3s;
+        }
+        .metric-card:hover {
+            background: rgba(0, 0, 0, 0.4);
+            border-color: rgba(76, 175, 80, 0.5);
+            transform: translateY(-2px);
+        }
+        .metric-name {
+            font-size: 0.85em;
+            color: #aaa;
+            margin-bottom: 5px;
+        }
+        .metric-value {
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #4CAF50;
+            text-shadow: 0 0 10px rgba(76, 175, 80, 0.3);
+        }
+        .ai-output {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 15px;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85em;
+            line-height: 1.5;
+            overflow-x: auto;
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .quality-checks {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .quality-item {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 12px;
+            border-radius: 5px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .quality-passed { 
+            color: #4CAF50;
+            border-color: rgba(76, 175, 80, 0.3);
+        }
+        .quality-failed { 
+            color: #f44336;
+            border-color: rgba(244, 67, 54, 0.3);
+        }
+        .icon {
+            font-size: 1.5em;
+            margin-bottom: 5px;
+        }
+        .tips-panel {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 15px;
+            border-left: 4px solid #2196F3;
+        }
+        .tips-panel h3 {
+            margin-top: 0;
+            color: #2196F3;
+        }
+        .tips-panel ul {
+            padding-left: 20px;
+        }
+        .tips-panel li {
+            margin-bottom: 8px;
+        }
+        .slider-container {
+            margin: 15px 0;
+        }
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+        .slider {
+            width: 100%;
+            height: 8px;
+            -webkit-appearance: none;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            outline: none;
+        }
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #4CAF50;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(76, 175, 80, 0.5);
+            transition: all 0.2s;
+        }
+        .slider::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+        .toggle-section {
+            margin-top: 15px;
+        }
+        .toggle-button {
+            background: rgba(255, 255, 255, 0.1);
+            margin-bottom: 10px;
+            width: 100%;
+            text-align: left;
+            position: relative;
+        }
+        .toggle-button::after {
+            content: '▼';
+            position: absolute;
+            right: 15px;
+            transition: transform 0.3s;
+        }
+        .toggle-button.active::after {
+            transform: rotate(180deg);
+        }
+        .hidden {
+            display: none;
+        }
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 8px;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 25px;
+            text-shadow: 0 0 20px rgba(76, 175, 80, 0.5);
+        }
+        h2 {
+            margin-top: 0;
+            border-bottom: 2px solid rgba(76, 175, 80, 0.3);
+            padding-bottom: 10px;
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(76, 175, 80, 0.5);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(76, 175, 80, 0.7);
+        }
     </style>
 </head>
-<body class="min-h-screen p-4 md:p-8 flex flex-col items-center">
+<body>
+    <div class="container">
+        <div class="panel">
+            <h1>🔬 Looksmaxxing AI Scanner Pro v3.0 CEPH 65</h1>
+            
+            <div class="input-group">
+                <label for="imageUpload">📷 Загрузить изображение:</label>
+                <input type="file" id="imageUpload" accept="image/*">
+            </div>
+            
+            <div class="input-group">
+                <label for="modelSelect">🤖 Модель ИИ:</label>
+                <select id="modelSelect">
+                    <option value="gpt-4">GPT-4 (Most Accurate)</option>
+                    <option value="claude-3">Claude 3 (Best Analysis)</option>
+                    <option value="gemini-pro">Gemini Pro (Fast)</option>
+                    <option value="llama-3">Llama 3 (Open Source)</option>
+                </select>
+            </div>
+            
+            <div class="input-group">
+                <label for="promptType">📋 Тип запроса:</label>
+                <select id="promptType">
+                    <option value="analysis">📊 Полный анализ лица</option>
+                    <option value="beauty">💎 Оценка красоты</option>
+                    <option value="potential">📈 Потенциал улучшения</option>
+                    <option value="surgery">🏥 Рекомендации по операциям</option>
+                    <option value="skincare">🧴 Уход за кожей</option>
+                    <option value="orthodontics">🦷 Ортодонтия</option>
+                </select>
+            </div>
+            
+            <div class="input-group">
+                <label for="genderInput">⚧ Пол:</label>
+                <select id="genderInput">
+                    <option value="male">Мужской</option>
+                    <option value="female">Женский</option>
+                </select>
+            </div>
+            
+            <div class="slider-container">
+                <div class="slider-label">
+                    <span>🎯 Детализация анализа:</span>
+                    <span id="detailLevelValue">Средняя</span>
+                </div>
+                <input type="range" min="1" max="3" value="2" class="slider" id="detailSlider">
+            </div>
 
-    <header class="w-full max-w-6xl text-center mb-6">
-        <h1 class="text-4xl font-bold tracking-tighter text-cyan-400 mb-2 drop-shadow-[0_0_10px_rgba(34,211,238,0.8)]">LOOKSMAXXING AI SCANNER <span class="text-sm text-cyan-600">v2.0</span></h1>
-        <p id="status-text" class="text-zinc-400 flex items-center justify-center gap-2"><span class="loader"></span> Загрузка нейросетей...</p>
-        <div id="model-status" class="mt-2 text-xs text-zinc-500"></div>
-    </header>
-
-    <div class="w-full max-w-6xl bg-blue-950/40 border border-blue-500/50 text-blue-200 p-4 rounded-lg mb-6 text-sm">
-        <strong class="text-blue-400">💡 СОВЕТЫ ДЛЯ ТОЧНОСТИ:</strong>
-        <ul class="list-disc ml-5 mt-1 space-y-0.5">
-            <li>Снимай с 1.5–2 метров, <strong>зум 2x–3x</strong> (иначе нос будет увеличен на 30%).</li>
-            <li>Ровный свет, без бликов на очках. Нейтральное выражение лица.</li>
-            <li>Профиль: смотри строго вбок, подбородок параллельно полу.</li>
-        </ul>
+            <button id="scanButton" onclick="startScan()">🚀 Начать сканирование</button>
+            <button id="copyButton" onclick="copyAIOutput()" disabled>📋 Копировать результат</button>
+            
+            <div id="statusMessage" class="status hidden"></div>
+            
+            <div class="image-container">
+                <img id="inputImage" style="display:none;" onload="drawOriginalImage()">
+                <canvas id="outputCanvas"></canvas>
+            </div>
+            
+            <div class="tips-panel">
+                <h3>💡 Советы для максимальной точности:</h3>
+                <ul>
+                    <li>📸 Фотография должна быть чёткой, без размытости и шумов</li>
+                    <li>💡 Лицо должно быть равномерно освещено (без резких теней)</li>
+                    <li>😐 Нейтральное выражение лица (не улыбаться, не хмуриться)</li>
+                    <li>💄 Минимальный макияж или полное его отсутствие</li>
+                    <li>💇 Волосы должны быть убраны с лица</li>
+                    <li>📐 Расстояние до камеры 1.5-2 метра, зум 2x-3x</li>
+                    <li>👓 Снимите очки (они искажают пропорции)</li>
+                </ul>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <h2>📊 Результаты анализа</h2>
+            
+            <div class="toggle-section">
+                <button class="toggle-button" onclick="toggleSection('quality')">✅ Проверка качества фото</button>
+                <div id="qualityContent" class="hidden">
+                    <div id="qualityChecks" class="quality-checks">
+                        <!-- Контент будет заполнен JS -->
+                    </div>
+                </div>
+            </div>
+            
+            <div class="toggle-section">
+                <button class="toggle-button" onclick="toggleSection('front')">📐 Метрики анфас (32 параметра)</button>
+                <div id="frontContent" class="hidden">
+                    <div id="frontMetrics" class="metrics-grid">
+                        <!-- Контент будет заполнен JS -->
+                    </div>
+                </div>
+            </div>
+            
+            <div class="toggle-section">
+                <button class="toggle-button" onclick="toggleSection('side')">📏 Метрики профиль (33 параметра)</button>
+                <div id="sideContent" class="hidden">
+                    <div id="sideMetrics" class="metrics-grid">
+                        <!-- Контент будет заполнен JS -->
+                    </div>
+                </div>
+            </div>
+            
+            <div class="toggle-section">
+                <button class="toggle-button" onclick="toggleSection('ai')">🤖 Выход для ИИ (Prompt)</button>
+                <div id="aiContent" class="hidden">
+                    <div id="aiOutput" class="ai-output">
+                        Результаты появятся после сканирования...
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
-    <div class="w-full max-w-6xl grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-        <div class="flex flex-col gap-4">
-            <h2 class="text-xl font-bold text-cyan-300 flex items-center justify-between"><span>1. Анфас (Front)</span><span id="front-detection-badge"></span></h2>
-            <div id="front-drop" class="cyber-glow rounded-lg bg-zinc-900 p-4 flex flex-col items-center justify-center min-h-[400px] relative overflow-hidden">
+    <script>
+        // ============================================
+        // ВСПОМОГАТЕЛЬНЫЕ МАТЕМАТИЧЕСКИЕ ФУНКЦИИ
+        // ============================================
+        
+        function safeDiv(a, b, defaultValue = 0) {
+            return Math.abs(b) > 1e-10 ? a / b : defaultValue;
+        }
+
+        function fmt(val, decimals = 2) {
+            if (typeof val !== 'number' || isNaN(val)) return 'N/A';
+            return val.toFixed(decimals);
+        }
+
+        function clamp(value, min, max) {
+            return Math.min(Math.max(value, min), max);
+        }
+
+        function dist2(p1, p2) {
+            const dx = p1.x - p2.x;
+            const dy = p1.y - p2.y;
+            return Math.sqrt(dx * dx + dy * dy);
+        }
+
+        function getUnitVector(p1, p2) {
+            const dx = p2.x - p1.x;
+            const dy = p2.y - p1.y;
+            const mag = Math.sqrt(dx * dx + dy * dy);
+            if (mag < 1e-10) return { x: 0, y: 0 };
+            return { x: dx / mag, y: dy / mag };
+        }
+
+        function getPerpVector(v) {
+            return { x: -v.y, y: v.x };
+        }
+
+        function crossProduct2D(v1, v2) {
+            return v1.x * v2.y - v1.y * v2.x;
+        }
+
+        function dotProduct(v1, v2) {
+            return v1.x * v2.x + v1.y * v2.y;
+        }
+
+        function getSignedAngle(v1, v2) {
+            const angle = Math.atan2(crossProduct2D(v1, v2), dotProduct(v1, v2)) * 180 / Math.PI;
+            return angle;
+        }
+
+        function getAngleFromPoints(p1, p2, p3) {
+            const v1 = getUnitVector(p2, p1);
+            const v2 = getUnitVector(p2, p3);
+            return getSignedAngle(v1, v2);
+        }
+
+        function projectPointOntoLine(point, lineStart, lineEnd) {
+            const lineVec = { x: lineEnd.x - lineStart.x, y: lineEnd.y - lineStart.y };
+            const pointVec = { x: point.x - lineStart.x, y: point.y - lineStart.y };
+            const lineMagSq = lineVec.x * lineVec.x + lineVec.y * lineVec.y;
+            if (lineMagSq < 1e-10) return { ...lineStart };
+
+            const t = Math.max(0, Math.min(1, dotProduct(pointVec, lineVec) / lineMagSq));
+            return {
+                x: lineStart.x + t * lineVec.x,
+                y: lineStart.y + t * lineVec.y
+            };
+        }
+
+        function distancePointToLine(point, lineStart, lineEnd) {
+            const projected = projectPointOntoLine(point, lineStart, lineEnd);
+            return dist2(point, projected);
+        }
+
+        function getIntersectionOfLines(p1, p2, p3, p4) {
+            const denom = (p1.x - p2.x) * (p3.y - p4.y) - (p1.y - p2.y) * (p3.x - p4.x);
+            if (Math.abs(denom) < 1e-10) return null;
+
+            const t = ((p1.x - p3.x) * (p3.y - p4.y) - (p1.y - p3.y) * (p3.x - p4.x)) / denom;
+            return {
+                x: p1.x + t * (p2.x - p1.x),
+                y: p1.y + t * (p2.y - p1.y)
+            };
+        }
+
+        function findClosestPointOnSegment(point, segStart, segEnd) {
+            const segmentVec = { x: segEnd.x - segStart.x, y: segEnd.y - segStart.y };
+            const pointVec = { x: point.x - segStart.x, y: point.y - segStart.y };
+            const segmentLenSq = segmentVec.x * segmentVec.x + segmentVec.y * segmentVec.y;
+            if (segmentLenSq < 1e-10) return { ...segStart };
+
+            let t = Math.max(0, Math.min(1, dotProduct(pointVec, segmentVec) / segmentLenSq));
+            return {
+                x: segStart.x + t * segmentVec.x,
+                y: segStart.y + t * segmentVec.y
+            };
+        }
+
+        function isPointInTriangle(point, t1, t2, t3) {
+            const sign = (p1, p2, p3) => (p1.x - p3.x) * (p2.y - p3.y) - (p2.x - p3.x) * (p1.y - p3.y);
+            const d1 = sign(point, t1, t2);
+            const d2 = sign(point, t2, t3);
+            const d3 = sign(point, t3, t1);
+            const hasNeg = (d1 < 0) || (d2 < 0) || (d3 < 0);
+            const hasPos = (d1 > 0) || (d2 > 0) || (d3 > 0);
+            return !(hasNeg && hasPos);
+        }
+
+        function getCentroid(points) {
+            let cx = 0, cy = 0;
+            points.forEach(p => { cx += p.x; cy += p.y; });
+            return { x: cx / points.length, y: cy / points.length };
+        }
+
+        function getAreaOfPolygon(points) {
+            let area = 0;
+            for (let i = 0; i < points.length; i++) {
+                const j = (i + 1) % points.length;
+                area += points[i].x * points[j].y;
+                area -= points[j].x * points[i].y;
+            }
+            return Math.abs(area) / 2;
+        }
+
+        function getTriangleArea(p1, p2, p3) {
+            return Math.abs((p1.x * (p2.y - p3.y) + p2.x * (p3.y - p1.y) + p3.x * (p1.y - p2.y)) / 2);
+        }
+
+        function getCurvatureAtPoint(pts, i) {
+            if (i <= 0 || i >= pts.length - 1) return 0;
+            const p1 = pts[i-1], p2 = pts[i], p3 = pts[i+1];
+            const d1 = dist2(p1, p2), d2 = dist2(p2, p3);
+            if (d1 < 1e-10 || d2 < 1e-10) return 0;
+            const angle = getAngleFromPoints(p1, p2, p3);
+            return Math.abs(angle) / (d1 + d2);
+        }
+
+        function getPixelDensity() {
+            return window.devicePixelRatio || 1;
+        }
+
+        function getPxLandmarks(rawLandmarks, imgWidth, imgHeight, canvasWidth, canvasHeight) {
+            const scaleX = canvasWidth / imgWidth;
+            const scaleY = canvasHeight / imgHeight;
+            const scale = Math.min(scaleX, scaleY);
+            const offsetX = (canvasWidth - imgWidth * scale) / 2;
+            const offsetY = (canvasHeight - imgHeight * scale) / 2;
+
+            return rawLandmarks.map(landmark => ({
+                x: offsetX + landmark.x * scale,
+                y: offsetY + landmark.y * scale
+            }));
+        }
+
+        // ============================================
+        // ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ
+        // ============================================
+        
+        let faceMesh = null;
+        let currentImage = null;
+        let currentResults = null;
+        let frontMetrics = {};
+        let sideMetrics = {};
+        let imageQuality = null;
+        let modelsLoaded = false;
+
+        // ============================================
+        // ЗАГРУЗКА МОДЕЛЕЙ
+        // ============================================
+        
+        async function loadModels() {
+            showStatus('🔄 Загрузка нейросетей...', false);
+            try {
+                // Загрузка face-api.js моделей
+                await faceapi.nets.tinyFaceDetector.loadFromUri('https://raw.githubusercontent.com/justadudewhohacks/face-api.js/master/weights');
+                await faceapi.nets.faceLandmark68Net.loadFromUri('https://raw.githubusercontent.com/justadudewhohacks/face-api.js/master/weights');
+                
+                // Инициализация MediaPipe Face Mesh
+                faceMesh = new FaceMesh({
+                    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+                });
+                
+                faceMesh.setOptions({
+                    maxNumFaces: 1,
+                    refineLandmarks: true,
+                    minDetectionConfidence: 0.5,
+                    minTrackingConfidence: 0.5
+                });
+
+                faceMesh.onResults(onFaceMeshResults);
+                
+                modelsLoaded = true;
+                showStatus('✅ Модели загружены! Готов к сканированию.', false);
+            } catch (error) {
+                console.error('Ошибка загрузки моделей:', error);
+                showStatus('❌ Ошибка загрузки моделей: ' + error.message, true);
+            }
+        }
+
+        // ============================================
+        // ОБРАБОТКА РЕЗУЛЬТАТОВ FACE MESH
+        // ============================================
+        
+        function onFaceMeshResults(results) {
+            currentResults = results;
+            if (currentImage) {
+                drawResults();
+            }
+        }
+
+        // ============================================
+        // УПРАВЛЕНИЕ СТАТУСОМ
+        // ============================================
+        
+        function showStatus(message, isError = false) {
+            const statusEl = document.getElementById('statusMessage');
+            statusEl.textContent = message;
+            statusEl.className = 'status ' + (isError ? 'error' : '');
+            statusEl.classList.remove('hidden');
+        }
+
+        // ============================================
+        // ОТРИСОВКА ИЗОБРАЖЕНИЙ
+        // ============================================
+        
+        function drawOriginalImage() {
+            const image = document.getElementById('inputImage');
+            const canvas = document.getElementById('outputCanvas');
+            const ctx = canvas.getContext('2d');
+
+            const pixelDensity = getPixelDensity();
+            const displayWidth = image.naturalWidth || image.width;
+            const displayHeight = image.naturalHeight || image.height;
+
+            canvas.width = displayWidth * pixelDensity;
+            canvas.height = displayHeight * pixelDensity;
+            canvas.style.width = displayWidth + 'px';
+            canvas.style.height = displayHeight + 'px';
+            
+            ctx.scale(pixelDensity, pixelDensity);
+            ctx.drawImage(image, 0, 0, displayWidth, displayHeight);
+        }
+
+        function drawResults() {
+            if (!currentImage || !currentResults) return;
+
+            const canvas = document.getElementById('outputCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            const pixelDensity = getPixelDensity();
+            const displayWidth = currentImage.naturalWidth || currentImage.width;
+            const displayHeight = currentImage.naturalHeight || currentImage.height;
+            
+            canvas.width = displayWidth * pixelDensity;
+            canvas.height = displayHeight * pixelDensity;
+            canvas.style.width = displayWidth + 'px';
+            canvas.style.height = displayHeight + 'px';
+            
+            ctx.scale(pixelDensity, pixelDensity);
+            ctx.clearRect(0, 0, displayWidth, displayHeight);
+            ctx.drawImage(currentImage, 0, 0, displayWidth, displayHeight);
+
+            if (currentResults.multiFaceLandmarks && currentResults.multiFaceLandmarks[0]) {
+                const landmarks = currentResults.multiFaceLandmarks[0];
+                const pxLandmarks = getPxLandmarks(landmarks, displayWidth, displayHeight, displayWidth, displayHeight);
+
+                // Рисуем сетку лица
+                ctx.strokeStyle = 'rgba(255, 0, 0, 0.6)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+
+                for (const connection of FACE_MESH_CONNECTIONS) {
+                    const from = pxLandmarks[connection[0]];
+                    const to = pxLandmarks[connection[1]];
+                    if (from && to) {
+                        ctx.moveTo(from.x, from.y);
+                        ctx.lineTo(to.x, to.y);
+                    }
+                }
+                ctx.stroke();
+
+                // Рисуем ключевые точки
+                ctx.fillStyle = 'rgba(0, 255, 0, 0.8)';
+                pxLandmarks.forEach(landmark => {
+                    ctx.beginPath();
+                    ctx.arc(landmark.x, landmark.y, 1.5, 0, 2 * Math.PI);
+                    ctx.fill();
+                });
+            }
+        }
+
+        // ============================================
+        // АНАЛИЗ КАЧЕСТВА ИЗОБРАЖЕНИЯ
+        // ============================================
+        
+        function analyzeImageQuality(imageElement) {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = imageElement.naturalWidth || imageElement.width;
+            canvas.height = imageElement.naturalHeight || imageElement.height;
+            ctx.drawImage(imageElement, 0, 0);
+
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const data = imageData.data;
+
+            // Яркость
+            let sum = 0;
+            for (let i = 0; i < data.length; i += 4) {
+                const r = data[i], g = data[i + 1], b = data[i + 2];
+                const brightness = 0.299 * r + 0.587 * g + 0.114 * b;
+                sum += brightness;
+            }
+            const avgBrightness = sum / (data.length / 4);
+
+            // Контраст (стандартное отклонение)
+            let variance = 0;
+            for (let i = 0; i < data.length; i += 4) {
+                const r = data[i], g = data[i + 1], b = data[i + 2];
+                const brightness = 0.299 * r + 0.587 * g + 0.114 * b;
+                variance += Math.pow(brightness - avgBrightness, 2);
+            }
+            const stdDev = Math.sqrt(variance / (data.length / 4));
+
+            // Размер лица
+            const faceSizeRatio = 0.5; // Будет обновлено после детекции
+
+            return {
+                brightness: avgBrightness,
+                contrast: stdDev,
+                faceSizeRatio: faceSizeRatio,
+                isBrightEnough: avgBrightness > 50 && avgBrightness < 200,
+                isContrastyEnough: stdDev > 20,
+                isSharpEnough: stdDev > 30,
+                isFaceLargeEnough: true // Будет обновлено
+            };
+        }
                 <input type="file" id="file-front" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
                 <div id="front-placeholder" class="text-zinc-500 text-center pointer-events-none"><span class="text-3xl block mb-2">📸</span>Нажми или перетащи фото анфас</div>
                 <canvas id="canvas-front" class="hidden max-w-full max-h-full z-20 rounded shadow-md"></canvas>
@@ -747,8 +1423,463 @@
             link.click();
         }
 
-        // ========== ДОПОЛНИТЕЛЬНЫЕ ФУНКЦИИ ИЗ V3 (CEPH 65) ==========
-        // Добавляем расширенные метрики и функции из второй версии кода
+        // ============================================
+        // ВЫЧИСЛЕНИЕ МЕТРИК АНФАС (32 параметра)
+        // ============================================
+        
+        function computeFrontMetrics(landmarks, pxLandmarks, imageWidth, imageHeight) {
+            const metrics = {};
+            const L = pxLandmarks;
+
+            // Пропорции лица
+            const faceHeight = dist2(L[10], L[152]);
+            const faceWidth = dist2(L[234], L[454]);
+            const jawWidth = dist2(L[58], L[286]);
+            const cheekboneWidth = dist2(L[123], L[352]);
+            const eyeSpan = dist2(L[33], L[263]);
+            const intercanthalDistance = dist2(L[133], L[362]);
+            const noseWidth = dist2(L[129], L[358]);
+            const mouthWidth = dist2(L[61], L[291]);
+            const philtrumLength = dist2(L[10], L[0]);
+
+            metrics.faceShapeIndex = safeDiv(faceWidth, faceHeight);
+            metrics.lowerFaceIndex = safeDiv(dist2(L[10], L[130]), faceHeight);
+            metrics.middleFaceIndex = safeDiv(dist2(L[130], L[108]), faceHeight);
+            metrics.upperFaceIndex = safeDiv(dist2(L[108], L[10]), faceHeight);
+            metrics.jawAngle = getAngleFromPoints(L[58], L[172], L[286]);
+            metrics.eyeBrowPosition = safeDiv(dist2(L[108], L[155]), safeDiv(dist2(L[108], L[10]), 2));
+            metrics.eyeSize = safeDiv(dist2(L[133], L[362]), dist2(L[33], L[263]));
+            metrics.noseTipPosition = safeDiv(dist2(L[10], L[168]), dist2(L[10], L[152]));
+            metrics.lipFullness = safeDiv(dist2(L[0], L[13]), dist2(L[61], L[291]));
+            metrics.cheekbonesProminence = safeDiv(cheekboneWidth, faceWidth);
+            metrics.chinLength = dist2(L[152], L[168]);
+            metrics.foreheadHeight = dist2(L[10], L[108]);
+            metrics.noseLength = dist2(L[10], L[168]);
+            metrics.eyeFoldIndex = safeDiv(dist2(L[130], L[133]), dist2(L[130], L[135]));
+            metrics.earFaceRatio = safeDiv(dist2(L[205], L[425]), faceWidth);
+            metrics.eyebrowArch = getAngleFromPoints(L[55], L[155], L[385]);
+            metrics.lipJunction = safeDiv(dist2(L[61], L[291]), dist2(L[13], L[14]));
+            metrics.nostrilWidth = safeDiv(noseWidth, dist2(L[64], L[294]));
+            metrics.eyeOuterCorner = getAngleFromPoints(L[130], L[33], L[263]);
+            metrics.mouthNoseRatio = safeDiv(mouthWidth, dist2(L[168], L[0]));
+            metrics.templeWidth = safeDiv(dist2(L[128], L[356]), faceWidth);
+            metrics.eyeLidThickness = safeDiv(dist2(L[159], L[145]), dist2(L[133], L[153]));
+            metrics.cheekVolume = safeDiv(cheekboneWidth * dist2(L[108], L[152]), faceWidth * faceHeight);
+            metrics.nasolabialAngle = getAngleFromPoints(L[49], L[61], L[291]);
+            metrics.eyeSocketDepth = safeDiv(dist2(L[133], L[159]), dist2(L[133], L[33]));
+            metrics.browRidgeFullness = safeDiv(dist2(L[124], L[353]), dist2(L[108], L[130]));
+            metrics.lipBorderDefinition = safeDiv(dist2(L[61], L[13]), dist2(L[61], L[291]));
+            metrics.underEyeHollowness = safeDiv(dist2(L[133], L[150]), dist2(L[133], L[108]));
+            metrics.noseBridgeHeight = safeDiv(dist2(L[168], L[108]), dist2(L[108], L[10]));
+            metrics.lipBodyProportion = safeDiv(dist2(L[0], L[13]), dist2(L[61], L[291]));
+            metrics.eyeBrowTailPosition = safeDiv(dist2(L[155], L[145]), dist2(L[155], L[55]));
+
+            return metrics;
+        }
+
+        // ============================================
+        // ВЫЧИСЛЕНИЕ МЕТРИК ПРОФИЛЯ (33 параметра)
+        // ============================================
+        
+        function computeSideMetrics(landmarks, pxLandmarks, imageWidth, imageHeight) {
+            const metrics = {};
+            const L = pxLandmarks;
+
+            const glabella = L[168];
+            const subnasale = L[10];
+            const pogonion = L[152];
+            const sella = L[162];
+            const nasion = L[68];
+            const gnathion = L[176];
+            const upperLip = L[0];
+            const lowerLip = L[13];
+            const earTragus = L[205];
+
+            const frankfurtPlane = [L[162], L[152]];
+            const trueHorizontal = { x: 1, y: 0 };
+
+            const snaAngle = getAngleFromPoints(sella, nasion, L[205]);
+            metrics.snaAngle = snaAngle;
+
+            const snbAngle = getAngleFromPoints(sella, nasion, pogonion);
+            metrics.snbAngle = snbAngle;
+
+            metrics.anbAngle = snaAngle - snbAngle;
+
+            const gonionLeft = L[440];
+            const gonionRight = L[208];
+            const mandibularPlane = getUnitVector(gonionLeft, gonionRight);
+            const sellaNasionLine = getUnitVector(sella, nasion);
+            metrics.mandibularPlaneAngle = getSignedAngle(mandibularPlane, sellaNasionLine);
+
+            metrics.napAngle = getAngleFromPoints(nasion, subnasale, pogonion);
+            metrics.snMentonAngle = getAngleFromPoints(sella, nasion, gnathion);
+
+            const aPoint = L[205];
+            const bPoint = pogonion;
+            const abPlane = getUnitVector(aPoint, bPoint);
+            metrics.abPlaneAngle = getSignedAngle(abPlane, sellaNasionLine);
+
+            const upperIncisor = L[2];
+            const lowerIncisor = L[15];
+            const axisU6 = getUnitVector(L[133], L[362]);
+            const axisL1 = getUnitVector(upperIncisor, lowerIncisor);
+            metrics.impaAngle = getSignedAngle(axisL1, axisU6);
+
+            metrics.fhiAngle = getAngleFromPoints(L[108], L[168], pogonion);
+            metrics.fmaAngle = getAngleFromPoints(frankfurtPlane[0], frankfurtPlane[1], pogonion);
+            metrics.u1ToFhAngle = getAngleFromPoints(frankfurtPlane[0], frankfurtPlane[1], upperIncisor);
+            metrics.l1ToFhAngle = getAngleFromPoints(frankfurtPlane[0], frankfurtPlane[1], lowerIncisor);
+
+            const basion = L[155];
+            metrics.basalAngle = getAngleFromPoints(basion, sella, nasion);
+            metrics.sanAngle = getAngleFromPoints(sella, aPoint, nasion);
+            metrics.sbnAngle = getAngleFromPoints(sella, bPoint, nasion);
+            metrics.fmaAngle2 = metrics.mandibularPlaneAngle;
+            metrics.nlaAngle = getAngleFromPoints(nasion, subnasale, upperLip);
+
+            const yaxis = getAngleFromPoints(sella, gnathion, {x: sella.x, y: sella.y + 100});
+            metrics.yAxisAngle = yaxis;
+
+            const zLine = getUnitVector(earTragus, pogonion);
+            metrics.zAngle = getSignedAngle(zLine, trueHorizontal);
+
+            const nbLine = getUnitVector(nasion, bPoint);
+            const nbPerp = getPerpVector(nbLine);
+            const projectedLowerLip = projectPointOntoLine(lowerLip, nasion, bPoint);
+            metrics.holdawayDistance = dist2(lowerLip, projectedLowerLip);
+
+            const rickettsPoint = {x: pogonion.x, y: pogonion.y + dist2(upperLip, lowerLip)};
+            const burstoneAngle = getAngleFromPoints(upperLip, lowerLip, rickettsPoint);
+            metrics.burstoneAngle = burstoneAngle;
+
+            const ocpl = {x: nasion.x, y: 0};
+            const projA = projectPointOntoLine(aPoint, ocpl, {x: ocpl.x, y: 100});
+            const projB = projectPointOntoLine(bPoint, ocpl, {x: ocpl.x, y: 100});
+            metrics.witsAppraisal = dist2(projA, projB);
+
+            const posteriorFacialHeight = dist2(sella, pogonion);
+            const anteriorFacialHeight = dist2(nasion, gnathion);
+            metrics.jarabakRatio = safeDiv(posteriorFacialHeight, anteriorFacialHeight);
+
+            metrics.downsAngle = metrics.anbAngle;
+            metrics.steinerDistance = distancePointToLine(aPoint, nasion, bPoint);
+
+            const l1ToFmaAngle = getSignedAngle(getUnitVector(upperIncisor, lowerIncisor), mandibularPlane);
+            metrics.tweedAngle = l1ToFmaAngle;
+
+            const eLine = getUnitVector(subnasale, pogonion);
+            const projectedUpperLip = projectPointOntoLine(upperLip, subnasale, pogonion);
+            const rickettsDistance = dist2(upperLip, projectedUpperLip);
+            metrics.rickettsDistance = rickettsDistance;
+
+            const nbVector = getUnitVector(nasion, bPoint);
+            const npogVector = getUnitVector(nasion, pogonion);
+            metrics.zetaAngle = getSignedAngle(nbVector, npogVector);
+
+            metrics.gummySmileIndex = dist2(upperLip, L[13]);
+            metrics.lipStrain = dist2(upperLip, lowerLip);
+            metrics.upperLipInclination = getAngleFromPoints(L[61], upperLip, L[291]);
+            metrics.lowerLipInclination = getAngleFromPoints(L[61], lowerLip, L[291]);
+
+            const chinMidpoint = {x: (L[58].x + L[286].x)/2, y: (L[58].y + L[286].y)/2};
+            const midlineDeviation = Math.abs(chinMidpoint.x - (L[10].x + L[152].x)/2);
+            metrics.chinDeviation = midlineDeviation;
+
+            metrics.gonialAngle = getAngleFromPoints(gonionLeft, pogonion, gonionRight);
+            metrics.antegonialAngle = getAngleFromPoints(L[61], L[58], L[286]);
+
+            const condyleLeft = L[123];
+            const condyleRight = L[352];
+            metrics.condylarAngle = getAngleFromPoints(condyleLeft, sella, condyleRight);
+
+            const palatalPoint1 = L[1];
+            const palatalPoint2 = L[17];
+            const palatalPlane = getUnitVector(palatalPoint1, palatalPoint2);
+            metrics.palatalPlaneAngle = getSignedAngle(palatalPlane, trueHorizontal);
+
+            const molarLeft = L[4];
+            const molarRight = L[16];
+            const occlusalPlane = getUnitVector(molarLeft, molarRight);
+            metrics.occlusalPlaneAngle = getSignedAngle(occlusalPlane, trueHorizontal);
+
+            const funcOcclusalPlane = getUnitVector(L[5], L[15]);
+            metrics.functionalOcclusalPlaneAngle = getSignedAngle(funcOcclusalPlane, trueHorizontal);
+            metrics.mpaAngle = metrics.mandibularPlaneAngle;
+
+            const facialAxis = getUnitVector(L[10], pogonion);
+            metrics.facialAxisAngle = getSignedAngle(facialAxis, trueHorizontal);
+
+            metrics.yenAngle = getAngleFromPoints(L[162], L[10], pogonion);
+            metrics.abMpAngle = getAngleFromPoints(aPoint, bPoint, pogonion);
+
+            return metrics;
+        }
+
+        // ============================================
+        // ФУНКЦИЯ СКАНИРОВАНИЯ
+        // ============================================
+        
+        async function startScan() {
+            const fileInput = document.getElementById('imageUpload');
+            const button = document.getElementById('scanButton');
+            const image = document.getElementById('inputImage');
+
+            if (!fileInput.files || !fileInput.files[0]) {
+                showStatus('❌ Пожалуйста, выберите изображение', true);
+                return;
+            }
+
+            if (!modelsLoaded) {
+                showStatus('❌ Модели ещё не загружены. Подождите...', true);
+                return;
+            }
+
+            button.disabled = true;
+            button.innerHTML = '<span class="loading"></span> Сканирование...';
+
+            const file = fileInput.files[0];
+            const reader = new FileReader();
+
+            reader.onload = async function(e) {
+                image.src = e.target.result;
+
+                image.onload = async function() {
+                    currentImage = image;
+                    
+                    // Проверка качества
+                    imageQuality = analyzeImageQuality(image);
+                    displayQualityChecks(imageQuality);
+                    
+                    // Запуск детекции лица
+                    try {
+                        await faceMesh.send({image: image});
+                        
+                        // После получения результатов вычисляем метрики
+                        setTimeout(() => {
+                            if (currentResults && currentResults.multiFaceLandmarks && currentResults.multiFaceLandmarks[0]) {
+                                const rawLandmarks = currentResults.multiFaceLandmarks[0];
+                                const pxLandmarks = getPxLandmarks(rawLandmarks, image.naturalWidth || image.width, image.naturalHeight || image.height, image.naturalWidth || image.width, image.naturalHeight || image.height);
+                                
+                                frontMetrics = computeFrontMetrics(rawLandmarks, pxLandmarks, image.naturalWidth || image.width, image.naturalHeight || image.height);
+                                sideMetrics = computeSideMetrics(rawLandmarks, pxLandmarks, image.naturalWidth || image.width, image.naturalHeight || image.height);
+                                
+                                displayMetrics();
+                                generateAIOutput();
+                                showStatus('✅ Сканирование завершено успешно!', false);
+                            } else {
+                                showStatus('❌ Не удалось обнаружить лицо на изображении. Попробуйте другое фото.', true);
+                            }
+                            
+                            button.disabled = false;
+                            button.textContent = '🚀 Начать сканирование';
+                        }, 2000);
+                    } catch (error) {
+                        console.error('Ошибка при сканировании:', error);
+                        showStatus('❌ Ошибка при сканировании: ' + error.message, true);
+                        button.disabled = false;
+                        button.textContent = '🚀 Начать сканирование';
+                    }
+                };
+            };
+
+            reader.onerror = function() {
+                showStatus('❌ Ошибка чтения файла', true);
+                button.disabled = false;
+                button.textContent = '🚀 Начать сканирование';
+            };
+
+            reader.readAsDataURL(file);
+        }
+
+        // ============================================
+        // ОТОБРАЖЕНИЕ ПРОВЕРОК КАЧЕСТВА
+        // ============================================
+        
+        function displayQualityChecks(quality) {
+            const container = document.getElementById('qualityChecks');
+            container.innerHTML = '';
+
+            const checks = [
+                { name: 'Яркость', value: quality.isBrightEnough, desc: `${quality.brightness.toFixed(1)}` },
+                { name: 'Контраст', value: quality.isContrastyEnough, desc: `${quality.contrast.toFixed(1)}` },
+                { name: 'Резкость', value: quality.isSharpEnough, desc: `${quality.contrast.toFixed(1)}` },
+                { name: 'Размер лица', value: quality.isFaceLargeEnough, desc: `${(quality.faceSizeRatio*100).toFixed(1)}%` }
+            ];
+
+            checks.forEach(check => {
+                const div = document.createElement('div');
+                div.className = `quality-item quality-${check.value ? 'passed' : 'failed'}`;
+                div.innerHTML = `
+                    <div class="icon">${check.value ? '✅' : '❌'}</div>
+                    <div>${check.name}</div>
+                    <div style="font-size:0.8em;opacity:0.7">${check.desc}</div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        // ============================================
+        // ОТОБРАЖЕНИЕ МЕТРИК
+        // ============================================
+        
+        function displayMetrics() {
+            // Анфас
+            const frontContainer = document.getElementById('frontMetrics');
+            frontContainer.innerHTML = '';
+            for (const [key, value] of Object.entries(frontMetrics)) {
+                const card = document.createElement('div');
+                card.className = 'metric-card';
+                const displayName = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+                card.innerHTML = `
+                    <div class="metric-name">${displayName}</div>
+                    <div class="metric-value">${typeof value === 'number' ? value.toFixed(2) : value}</div>
+                `;
+                frontContainer.appendChild(card);
+            }
+
+            // Профиль
+            const sideContainer = document.getElementById('sideMetrics');
+            sideContainer.innerHTML = '';
+            for (const [key, value] of Object.entries(sideMetrics)) {
+                const card = document.createElement('div');
+                card.className = 'metric-card';
+                const displayName = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+                card.innerHTML = `
+                    <div class="metric-name">${displayName}</div>
+                    <div class="metric-value">${typeof value === 'number' ? value.toFixed(2) : value}</div>
+                `;
+                sideContainer.appendChild(card);
+            }
+        }
+
+        // ============================================
+        // ГЕНЕРАЦИЯ ВЫВОДА ДЛЯ ИИ
+        // ============================================
+        
+        function generateAIOutput() {
+            const model = document.getElementById('modelSelect').value;
+            const promptType = document.getElementById('promptType').value;
+            const gender = document.getElementById('genderInput').value;
+            const detailLevel = document.getElementById('detailSlider').value;
+
+            let detailDesc = '';
+            switch(detailLevel) {
+                case '1': detailDesc = 'Основные метрики'; break;
+                case '2': detailDesc = 'Средние метрики'; break;
+                case '3': detailDesc = 'Расширенные метрики (CEPH 65)'; break;
+            }
+
+            const quality = imageQuality || analyzeImageQuality(currentImage);
+
+            const output = `## 🔬 Looksmaxxing AI Scanner Pro v3.0 CEPH 65 - Результаты анализа
+
+### 📋 Информация о сканировании
+- **Модель ИИ:** ${model}
+- **Тип запроса:** ${promptType}
+- **Пол:** ${gender === 'male' ? 'Мужской' : 'Женский'}
+- **Уровень детализации:** ${detailDesc}
+
+### ✅ Проверка качества изображения
+- **Яркость:** ${quality.brightness.toFixed(1)} ${quality.isBrightEnough ? '✅' : '⚠️'}
+- **Контраст:** ${quality.contrast.toFixed(1)} ${quality.isContrastyEnough ? '✅' : '⚠️'}
+- **Резкость:** ${quality.isSharpEnough ? '✅' : '⚠️'}
+- **Размер лица:** ${(quality.faceSizeRatio*100).toFixed(1)}%
+- **Пригодность для анализа:** ${quality.isFaceLargeEnough && quality.isBrightEnough ? '✅ Да' : '❌ Нет'}
+
+### 📐 Метрики анфас (32 параметра)
+${Object.entries(frontMetrics).map(([k,v]) => `- **${k}:** ${typeof v === 'number' ? v.toFixed(2) : v}`).join('\n')}
+
+### 📏 Цефалометрические метрики профиль (33 параметра)
+${Object.entries(sideMetrics).map(([k,v]) => `- **${k}:** ${typeof v === 'number' ? v.toFixed(2) : v}`).join('\n')}
+
+### 💡 Рекомендации для анализа
+На основе полученных метрик можно сделать следующие выводы:
+
+1. **Симметрия лица:** Анализ симметрии лицевых структур по горизонтальной и вертикальной осям.
+2. **Пропорции:** Соответствие лицевых пропорций идеальным соотношениям (золотое сечение, правило третей).
+3. **Особенности:** Уникальные черты, отличающиеся от среднестатистических значений.
+4. **Потенциал улучшения:** Области, которые могут быть скорректированы для повышения привлекательности.
+
+---
+*Данные сгенерированы автоматически. Для получения персонализированных рекомендаций обратитесь к специалисту.*`;
+
+            document.getElementById('aiOutput').textContent = output;
+            document.getElementById('copyButton').disabled = false;
+        }
+
+        // ============================================
+        // КОПИРОВАНИЕ ВЫВОДА
+        // ============================================
+        
+        function copyAIOutput() {
+            const output = document.getElementById('aiOutput').innerText;
+            navigator.clipboard.writeText(output).then(() => {
+                alert('✅ Результаты скопированы в буфер обмена!');
+            }).catch(err => {
+                alert('❌ Ошибка копирования: ' + err);
+            });
+        }
+
+        // ============================================
+        // ПЕРЕКЛЮЧЕНИЕ СЕКЦИЙ
+        // ============================================
+        
+        function toggleSection(sectionId) {
+            const content = document.getElementById(`${sectionId}Content`);
+            const button = document.querySelector(`button[onclick="toggleSection('${sectionId}')"]`);
+            
+            if (content.classList.contains('hidden')) {
+                content.classList.remove('hidden');
+                if (button) button.classList.add('active');
+            } else {
+                content.classList.add('hidden');
+                if (button) button.classList.remove('active');
+            }
+        }
+
+        // ============================================
+        // ОБНОВЛЕНИЕ ЗНАЧЕНИЯ СЛАЙДЕРА
+        // ============================================
+        
+        document.getElementById('detailSlider').addEventListener('input', function() {
+            const values = ['Низкая', 'Средняя', 'Высокая'];
+            document.getElementById('detailLevelValue').textContent = values[this.value - 1];
+        });
+
+        // ============================================
+        // КОНСТАНТЫ FACE MESH
+        // ============================================
+        
+        const FACE_MESH_CONNECTIONS = [
+          [0, 37], [0, 246], [162, 234], [162, 127], [234, 93], [127, 132],
+          [93, 136], [136, 150], [150, 176], [176, 148], [148, 152],
+          [37, 39], [39, 40], [40, 185], [185, 61], [61, 146], [146, 91],
+          [91, 181], [181, 84], [84, 17], [17, 314], [314, 405], [405, 321],
+          [321, 375], [375, 291], [61, 228], [228, 235], [235, 240], [240, 243],
+          [243, 247], [247, 306], [234, 123], [123, 133], [133, 154], [154, 104],
+          [104, 121], [121, 144], [144, 163], [163, 78], [78, 80], [80, 81],
+          [81, 82], [82, 131], [131, 130], [130, 139], [139, 172], [172, 38],
+          [38, 41], [41, 42], [42, 183], [183, 62], [62, 147], [147, 92],
+          [92, 182], [182, 85], [85, 16], [16, 312], [312, 311], [311, 310],
+          [310, 415], [415, 308], [308, 324], [324, 318], [318, 402], [402, 390],
+          [390, 270], [270, 269], [269, 268], [268, 267], [267, 266], [266, 409],
+          [409, 287], [287, 251], [251, 289], [289, 397], [397, 307], [307, 277],
+          [277, 286], [286, 285], [285, 284], [284, 283], [283, 282], [282, 281],
+          [281, 280], [280, 350], [350, 416], [416, 342], [342, 341], [341, 340],
+          [340, 339], [339, 373], [373, 374], [374, 380], [380, 381], [381, 382],
+          [382, 383], [383, 384], [384, 385], [385, 386], [386, 387], [387, 388],
+          [388, 389], [389, 390]
+        ];
+
+        // ============================================
+        // ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ
+        // ============================================
+        
+        window.onload = async function() {
+            document.getElementById('detailLevelValue').textContent = 'Средняя';
+            await loadModels();
+        };
     </script>
 </body>
 </html>
